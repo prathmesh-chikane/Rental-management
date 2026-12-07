@@ -8,7 +8,7 @@ import { useEffect, useState, type BaseSyntheticEvent, type ComponentType, type 
 import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AlertCircle, Building2, CheckCircle2, Eye, EyeOff, Loader2, Lock, Save } from "lucide-react";
+import { AlertCircle, Building2, CheckCircle2, Eye, EyeOff, Loader2, Lock, Save, LogOut } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 
@@ -577,13 +577,37 @@ export default function SettingsPage() {
 
     setToast({ kind: "success", text: "Password updated" });
   }
+  function handleLogout() {
+    // Clear authentication data
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+
+    // Redirect to login page
+    window.location.href = "/login";
+  }
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 px-4 pb-20 sm:px-6 lg:px-8">
-      <header>
-        <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-600">Account</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Settings</h1>
-        <p className="mt-1 text-sm text-slate-500">Company profile and password</p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-600">
+            Account
+          </p>
+
+          <p className="mt-1 text-sm text-slate-500">
+            Company profile and password
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleLogout}
+          className="gap-2 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+        >
+          <LogOut className="h-4 w-4" />
+          Logout
+        </Button>
       </header>
 
       {/* Toast */}
