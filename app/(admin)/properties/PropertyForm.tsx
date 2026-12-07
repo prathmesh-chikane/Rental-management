@@ -748,6 +748,7 @@ export default function PropertyForm({ editing, saving, serverError, onSave, onC
                                 {/* Interactive Map Picker */}
                                 <div className="mt-3.5">
                                     <LocationMapPicker
+                                        key={form.location || "empty"}
                                         locationValue={form.location}
                                         landmarkValue={extra.landmark}
                                         onLocationSelect={(loc, landmark) => {

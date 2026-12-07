@@ -23,7 +23,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { rentChart, expenseCategories } from "@/lib/mock-data/dashboard";
-import { TrendingUp, Layers, PieChart, CheckCircle2, ArrowUpRight } from "lucide-react";
+import { TrendingUp, Layers, PieChart, CheckCircle2 } from "lucide-react";
 
 export default function RentChart() {
   // Toggle view state between 3 analytical modes

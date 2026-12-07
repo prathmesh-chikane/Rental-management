@@ -5,7 +5,8 @@ export class CreateTenantDto {
   name: string;
 
   @IsString()
-  email: string;
+  @IsOptional()
+  email?: string;
 
   @IsString()
   phone: string;

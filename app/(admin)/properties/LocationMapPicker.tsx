@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link2, LocateFixed, MapPin, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -27,13 +27,6 @@ export default function LocationMapPicker({
   });
   const [markerAddress, setMarkerAddress] = useState(locationValue || "Navi Mumbai, Maharashtra, India");
   const iframeRef = useRef<HTMLIFrameElement>(null);
-
-  // Sync initial query if locationValue changes from outside
-  useEffect(() => {
-    if (locationValue && locationValue !== query) {
-      setQuery(locationValue);
-    }
-  }, [locationValue]);
 
   // Geocode address via OpenStreetMap Nominatim
   const searchAddress = async (searchQuery: string) => {

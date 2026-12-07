@@ -8,14 +8,14 @@ describe('UsersService', () => {
   let service: UsersService;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    const testingModule: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: getModelToken('User'), useValue: mockUserModel },
       ],
     }).compile();
 
-    service = module.get<UsersService>(UsersService);
+    service = testingModule.get<UsersService>(UsersService);
   });
 
   it('should be defined', () => {

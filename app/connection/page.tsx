@@ -21,9 +21,6 @@ export default function ConnectionPage() {
   const [lastCheckedTime, setLastCheckedTime] = useState<string>("");
 
   const checkConnection = async () => {
-    setLoading(true);
-    setError("");
-
     // Possible endpoints to probe
     const baseApi = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/trishul";
     const endpointsToTry = [
@@ -65,8 +62,16 @@ export default function ConnectionPage() {
   };
 
   useEffect(() => {
-    checkConnection();
+    // Connection state is updated after the asynchronous health checks.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void checkConnection();
   }, []);
+
+  const handleRefresh = () => {
+    setLoading(true);
+    setError("");
+    void checkConnection();
+  };
 
   const isBackendConnected = Boolean(data && (data.backend === "Connected" || data.status === "Connected" || data.success));
   const isDatabaseConnected = Boolean(data && (data.database === "Connected" || data.status === "Connected" || data.success));
@@ -93,6 +98,15 @@ export default function ConnectionPage() {
             Rental Management System • End-to-End Diagnostics
           </p>
         </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+          >
+            {error}
+          </p>
+        )}
 
         {/* Status Rows */}
         <div className="space-y-3.5">
@@ -225,7 +239,7 @@ export default function ConnectionPage() {
         {/* Refresh Action Button */}
         <button
           type="button"
-          onClick={checkConnection}
+          onClick={handleRefresh}
           disabled={loading}
           className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 py-3.5 text-xs font-bold text-white shadow-md transition hover:bg-slate-800 active:scale-98 disabled:opacity-50"
         >

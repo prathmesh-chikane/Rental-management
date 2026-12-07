@@ -1,15 +1,20 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getModelToken } from '@nestjs/mongoose';
+import { Staff } from './schemas/staff.schema.js';
 import { StaffService } from './staff.service.js';
 
 describe('StaffService', () => {
   let service: StaffService;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [StaffService],
+    const testingModule: TestingModule = await Test.createTestingModule({
+      providers: [
+        StaffService,
+        { provide: getModelToken(Staff.name), useValue: {} },
+      ],
     }).compile();
 
-    service = module.get<StaffService>(StaffService);
+    service = testingModule.get<StaffService>(StaffService);
   });
 
   it('should be defined', () => {

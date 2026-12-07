@@ -19,27 +19,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  Building2,
-  Calendar,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  FileCheck,
-  Home,
-  IndianRupee,
   Loader2,
-  Mail,
   MapPin,
   Pencil,
-  Phone,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
-  User,
-  Users,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -235,8 +226,8 @@ const INITIAL_BASE_TENANTS: Tenant[] = [
 ];
 
 const LOCAL_STORAGE_KEY = "rental_management_actual_tenants";
+const createLocalTenantId = () => `t-${Date.now()}`;
 // Key used to share property occupancy counts with the Properties page
-const PROPERTIES_OCCUPANCY_KEY = "rental_management_actual_properties";
 
 const INITIAL_FORM = {
   name: "",
@@ -324,7 +315,6 @@ function cleanPhone(value: string): string {
 export default function TenantsPage() {
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [properties, setProperties] = useState<PropertyOption[]>(DEFAULT_PROPERTY_OPTIONS);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   // Search & Filter
@@ -341,8 +331,10 @@ export default function TenantsPage() {
   const [saving, setSaving] = useState(false);
 
   // Units (A-101 ...) of the property selected in Step 2
-  const [unitOptions, setUnitOptions] = useState<UnitOption[]>([]);
-  const [unitsLoading, setUnitsLoading] = useState(false);
+  const [unitsForProperty, setUnitsForProperty] = useState<{
+    propertyId: string;
+    options: UnitOption[];
+  } | null>(null);
 
   // Helper to persist tenants in localStorage
   const saveToLocal = (list: Tenant[]) => {
@@ -355,23 +347,8 @@ export default function TenantsPage() {
     }
   };
 
-  // Helper to sync property occupancy counts to localStorage so Properties page stays in sync.
-  // Called after every add / edit / delete operation.
-  const savePropertyOccupancyToLocal = (props: PropertyOption[]) => {
-    try {
-      if (typeof window !== "undefined") {
-        const overrides = props.map((p) => ({ name: p.name, occupied: p.occupied }));
-        localStorage.setItem(PROPERTIES_OCCUPANCY_KEY, JSON.stringify(overrides));
-      }
-    } catch {
-      // Ignore storage quota error
-    }
-  };
-
   // Load Tenants & Properties from API
-  const loadData = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-
+  const loadData = useCallback(async () => {
     // 1. Fetch Real Properties from /properties
     try {
       const propResponse = await api.get<Property[] | { data: Property[] }>("/properties");
@@ -431,14 +408,20 @@ export default function TenantsPage() {
         saveToLocal(INITIAL_BASE_TENANTS);
       }
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
+    // Data updates occur after the asynchronous API requests settle.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadData();
   }, [loadData]);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    void loadData();
+  };
 
   // ---------------------------------------------------------------------------
   // PROFILE COMPLETENESS -> controls the "Verified" status option
@@ -465,13 +448,6 @@ export default function TenantsPage() {
 
   const isProfileComplete = missingFields.length === 0;
 
-  // If something gets cleared after "Verified" was chosen, drop back to Pending.
-  useEffect(() => {
-    if (!isProfileComplete && formData.policeVerification === "Verified") {
-      setFormData((prev) => ({ ...prev, policeVerification: "Pending" }));
-    }
-  }, [isProfileComplete, formData.policeVerification]);
-
   // ---------------------------------------------------------------------------
   // UNITS: vacant-unit dropdown + assigning the unit to the tenant
   // ---------------------------------------------------------------------------
@@ -479,16 +455,22 @@ export default function TenantsPage() {
     () => properties.find((p) => p.name === formData.propertyName)?.id ?? "",
     [properties, formData.propertyName],
   );
+  const unitOptions =
+    unitsForProperty?.propertyId === selectedPropertyId
+      ? unitsForProperty.options
+      : [];
+  const unitsLoading =
+    showStepForm &&
+    isRealId(selectedPropertyId) &&
+    unitsForProperty?.propertyId !== selectedPropertyId;
 
   // Load the units whenever the form is open and the selected property changes
   useEffect(() => {
     if (!showStepForm || !isRealId(selectedPropertyId)) {
-      setUnitOptions([]);
       return;
     }
 
     let cancelled = false;
-    setUnitsLoading(true);
     api
       .get<unknown[] | { data: unknown[] }>(`/properties/${selectedPropertyId}/units`)
       .then((response) => {
@@ -502,13 +484,14 @@ export default function TenantsPage() {
             status: String(r.status ?? "vacant").toLowerCase(),
           };
         });
-        if (!cancelled) setUnitOptions(list);
+        if (!cancelled) {
+          setUnitsForProperty({ propertyId: selectedPropertyId, options: list });
+        }
       })
       .catch(() => {
-        if (!cancelled) setUnitOptions([]); // backend offline: the page falls back to typing the flat number
-      })
-      .finally(() => {
-        if (!cancelled) setUnitsLoading(false);
+        if (!cancelled) {
+          setUnitsForProperty({ propertyId: selectedPropertyId, options: [] });
+        }
       });
 
     return () => {
@@ -806,7 +789,7 @@ export default function TenantsPage() {
         }
 
         const newRecord: Tenant = {
-          _id: created?._id || `t-${Date.now()}`,
+          _id: created?._id || createLocalTenantId(),
           ...payload,
         };
         const updatedList = [newRecord, ...tenants];
@@ -865,7 +848,7 @@ export default function TenantsPage() {
         );
       } else {
         const newRecord: Tenant = {
-          _id: `t-${Date.now()}`,
+          _id: createLocalTenantId(),
           ...payload,
         };
         const updatedList = [newRecord, ...tenants];
@@ -980,7 +963,7 @@ export default function TenantsPage() {
         <div className="flex items-center gap-3">
           <Button
             variant="outline"
-            onClick={() => loadData(true)}
+            onClick={handleRefresh}
             disabled={refreshing}
             className="h-11 px-4 text-sm font-bold border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 gap-2"
           >
@@ -1093,7 +1076,7 @@ export default function TenantsPage() {
                   Step 1: Tenant Contact & Personal Information
                 </h3>
                 <p className="text-sm text-slate-500">
-                  Enter the tenant's primary contact and emergency details.
+                  Enter the tenant&apos;s primary contact and emergency details.
                 </p>
               </div>
 
@@ -1529,7 +1512,11 @@ export default function TenantsPage() {
                     Police Verification
                   </label>
                   <select
-                    value={formData.policeVerification}
+                    value={
+                      !isProfileComplete && formData.policeVerification === "Verified"
+                        ? "Pending"
+                        : formData.policeVerification
+                    }
                     onChange={(e) => {
                       setFormData({ ...formData, policeVerification: e.target.value });
                       if (errors.policeVerification) setErrors({ ...errors, policeVerification: "" });
@@ -1553,7 +1540,7 @@ export default function TenantsPage() {
                     </p>
                   ) : (
                     <p className="mt-1 text-xs font-semibold text-amber-600">
-                      Fill these to unlock "Verified": {missingFields.join(", ")}.
+                      Fill these to unlock &quot;Verified&quot;: {missingFields.join(", ")}.
                     </p>
                   )}
                 </div>

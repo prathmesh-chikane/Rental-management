@@ -30,6 +30,9 @@ export class Maintenance {
     @Prop({ default: '' })
     assignedTo: string;
 
+    @Prop({ default: '' })
+    assignedPhone: string;
+
 
     @Prop({
         required: true,

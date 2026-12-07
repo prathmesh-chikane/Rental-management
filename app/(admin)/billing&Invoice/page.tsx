@@ -17,30 +17,21 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import jsPDF from "jspdf";
 import {
-  AlertCircle,
-  Building2,
-  Calendar,
   CheckCircle2,
   Clock,
   CreditCard,
   Download,
-  FileText,
-  Filter,
-  IndianRupee,
   Loader2,
   Plus,
-  Receipt,
   ReceiptText,
   RefreshCw,
   Search,
-  Send,
   Trash2,
-  User,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api-client";
-import { cleanProperty, type Property } from "../properties/property-utils";
+import type { Property } from "../properties/property-utils";
 
 // -----------------------------------------------------------------------------
 // सुरक्षित लोकल तारीख हेल्पर्स (Prevents UTC timezone offset and hydration mismatch)
@@ -60,6 +51,14 @@ function getFutureDateString(days: number): string {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function createLocalInvoiceId(): string {
+  return `inv-${Date.now()}`;
+}
+
+function createLocalInvoiceNumber(): string {
+  return `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
 // -----------------------------------------------------------------------------
@@ -187,7 +186,6 @@ export default function BillingPage() {
     register,
     handleSubmit,
     reset,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
@@ -202,9 +200,10 @@ export default function BillingPage() {
   });
 
   useEffect(() => {
-    loadData();
-    setValue("dueDate", getFutureDateString(5));
-  }, [loadData, setValue]);
+    // Data updates occur after the asynchronous API requests settle.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadData();
+  }, [loadData]);
 
   // ---------------------------------------------------------------------------
   // नवीन बिल तयार करणे (POST /trishul/invoices)
@@ -227,10 +226,11 @@ export default function BillingPage() {
           ? response.data
           : (response as Invoice);
 
+      const localId = createLocalInvoiceId();
       const newInv: Invoice = {
-        _id: created?._id || `inv-${Date.now()}`,
-        id: created?._id || `inv-${Date.now()}`,
-        invoiceNo: created?.invoiceNo || `INV-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+        _id: created?._id || localId,
+        id: created?._id || localId,
+        invoiceNo: created?.invoiceNo || createLocalInvoiceNumber(),
         issueDate: created?.issueDate || getTodayString(),
         ...payload,
       };
@@ -243,8 +243,8 @@ export default function BillingPage() {
     } catch {
       // Offline fallback
       const newInv: Invoice = {
-        id: `inv-${Date.now()}`,
-        invoiceNo: `INV-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+        id: createLocalInvoiceId(),
+        invoiceNo: createLocalInvoiceNumber(),
         issueDate: getTodayString(),
         ...payload,
       };

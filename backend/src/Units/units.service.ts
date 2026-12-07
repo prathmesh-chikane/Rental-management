@@ -128,7 +128,7 @@ export class UnitsService {
     ): Promise<UnitDocument> {
         this.checkId(propertyId);
         const number = this.normalize(unitNumber);
-        const filter: any = {
+        const filter: Record<string, unknown> = {
             propertyId: new Types.ObjectId(propertyId),
             unitNumber: number,
             isDeleted: false,
@@ -167,7 +167,7 @@ export class UnitsService {
         this.checkId(propertyId);
         const propId = new Types.ObjectId(propertyId);
 
-        const filter: any = {
+        const filter: Record<string, unknown> = {
             propertyId: propId,
             unitNumber: this.normalize(unitNumber),
             tenantId: new Types.ObjectId(tenantId),

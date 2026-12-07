@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Loader2, Trash2, AlertTriangle, X } from "lucide-react";
+import { Loader2, Trash2, X } from "lucide-react";
 
 import {
     AlertDialog,
@@ -66,7 +66,7 @@ export default function DeleteDialog({
                         <AlertDialogDescription className="mt-2 text-sm leading-6 text-slate-500">
                             Are you sure you want to delete{" "}
                             <span className="font-bold text-slate-800">
-                                "{propertyName}"
+                                &quot;{propertyName}&quot;
                             </span>
                             ? This action cannot be undone.
                         </AlertDialogDescription>

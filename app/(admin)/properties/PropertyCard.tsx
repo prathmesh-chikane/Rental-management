@@ -7,7 +7,7 @@
 // =============================================================================
 
 import { useState } from "react";
-import { Building2, MapPin, Pencil, Star, Trash2 } from "lucide-react";
+import { Building2, MapPin, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "./StatusBadge";
 import { formatRent, getOccupancyPercent, type Property } from "./property-utils";

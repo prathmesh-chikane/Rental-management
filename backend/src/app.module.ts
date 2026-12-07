@@ -13,6 +13,9 @@ import { InvoicesModule } from './invoices/invoices.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { StaffModule } from './staff-venders/staff.module.js';
 import { ExpensesModule } from './expenses/expenses.module.js';
+import { RentPaymentsModule } from './rent-payments/rent-payments.module.js';
+import { DocumentsModule } from './documents/documents.module.js';
+import { SettingsModule } from './settings/settings.module.js';
 
 @Module({
   imports: [
@@ -51,8 +54,13 @@ import { ExpensesModule } from './expenses/expenses.module.js';
 
     ExpensesModule,
 
+    RentPaymentsModule,
+
+    DocumentsModule,
+
+    SettingsModule,
   ],
   controllers: [AppController],
   providers: [],
 })
-export class AppModule { }
+export class AppModule {}

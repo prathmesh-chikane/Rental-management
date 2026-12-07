@@ -9,12 +9,18 @@ import { JwtService } from '@nestjs/jwt';
 import { isValidObjectId } from 'mongoose';
 
 type JwtPayload = {
+  sub?: unknown;
+  role?: unknown;
   organizationId?: unknown;
 };
 
 type AuthenticatedRequest = {
   headers: { authorization?: string };
-  user?: { organizationId: string };
+  user?: {
+    sub?: string;
+    role?: string;
+    organizationId: string;
+  };
 };
 
 @Injectable()
@@ -39,7 +45,11 @@ export class JwtAuthGuard implements CanActivate {
       throw new ForbiddenException('The authenticated account is not associated with an organization');
     }
 
-    request.user = { organizationId: payload.organizationId };
+    request.user = {
+      sub: typeof payload.sub === 'string' ? payload.sub : undefined,
+      role: typeof payload.role === 'string' ? payload.role : undefined,
+      organizationId: payload.organizationId,
+    };
     return true;
   }
 }

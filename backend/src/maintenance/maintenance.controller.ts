@@ -11,8 +11,6 @@ import {
 
 import { MaintenanceService } from './maintenance.service.js';
 
-import { z } from 'zod';
-
 import {
     createMaintenanceSchema,
     CreateMaintenanceDto,
@@ -20,7 +18,6 @@ import {
 
 import {
     updateStatusSchema,
-    UpdateStatusDto,
 } from './dto/update-status.dto.js';
 
 @Controller('maintenance')

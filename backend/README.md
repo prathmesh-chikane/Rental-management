@@ -57,6 +57,29 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## Admin registration
+
+Set `ADMIN_REGISTRATION_CODE` in the backend environment before registering an admin. The code is sent in the `x-admin-registration-code` header. Keep it private and rotate or remove it when admin registration should no longer be available.
+
+`POST /trishul/auth/admin/register` creates an admin and its organization. It accepts `name`, `email`, `password`, `organizationName`, `organizationSlug`, `organizationEmail`, and optional `organizationPhone` / `organizationAddress`. The organization slug may contain lowercase letters, numbers, and hyphens.
+
+```http
+POST /trishul/auth/admin/register
+x-admin-registration-code: your-configured-code
+Content-Type: application/json
+
+{
+  "name": "Rental Admin",
+  "email": "admin@example.com",
+  "password": "a-secure-password",
+  "organizationName": "Rental Company",
+  "organizationSlug": "rental-company",
+  "organizationEmail": "contact@example.com"
+}
+```
+
+After registration, use `POST /trishul/auth/login` with the admin email and password to sign in.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

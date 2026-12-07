@@ -2,6 +2,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import type { CreateMaintenanceDto } from './dto/create-maintenance.dto.js';
 
 import { Maintenance, MaintenanceDocument } from './schemas/maintenance.schema.js';
 
@@ -30,7 +31,7 @@ export class MaintenanceService {
     return ticket;
   }
 
-  async create(data: any) {
+  async create(data: CreateMaintenanceDto) {
     const count = await this.maintenanceModel.countDocuments();
     const ticketNo = `TKT-${String(count + 1).padStart(4, '0')}`;
 
@@ -94,6 +95,7 @@ export class MaintenanceService {
       filter,
       {
         assignedTo: staffName,
+        assignedPhone: staffPhone,
         status: 'In Progress',
       },
       {

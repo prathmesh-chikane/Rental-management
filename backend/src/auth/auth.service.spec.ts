@@ -1,32 +1,82 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { vi } from 'vitest';
-
-
-
-
-
+import { ForbiddenException } from '@nestjs/common';
+import type { RegisterAdminDto } from './dto/register-admin.dto.js';
 import { AuthService } from './auth.service.js';
 import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 
-const mockUserModel = {};
+const mockUserModel = { findOne: vi.fn(), create: vi.fn() };
+const mockOrganizationModel = {
+  findOne: vi.fn(),
+  create: vi.fn(),
+  deleteOne: vi.fn(),
+};
 const mockJwtService = { sign: vi.fn(), verify: vi.fn() };
+const mockConfigService = {
+  get: vi.fn().mockReturnValue('test-admin-registration-code'),
+};
+const registerAdminDto: RegisterAdminDto = {
+  name: 'Rental Admin',
+  email: 'admin@example.com',
+  password: 'a-secure-password',
+  organizationName: 'Rental Company',
+  organizationSlug: 'rental-company',
+  organizationEmail: 'contact@example.com',
+};
 
 describe('AuthService', () => {
   let service: AuthService;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    vi.clearAllMocks();
+    mockUserModel.findOne.mockReturnValue({
+      exec: vi.fn().mockResolvedValue(null),
+    });
+    mockOrganizationModel.findOne.mockReturnValue({
+      exec: vi.fn().mockResolvedValue(null),
+    });
+
+    const testingModule: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: 'UserModel', useValue: mockUserModel },
+        { provide: 'OrganizationModel', useValue: mockOrganizationModel },
         { provide: JwtService, useValue: mockJwtService },
+        { provide: ConfigService, useValue: mockConfigService },
       ],
     }).compile();
 
-    service = module.get<AuthService>(AuthService);
+    service = testingModule.get<AuthService>(AuthService);
   });
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('rejects admin registration when the registration code is invalid', async () => {
+    await expect(
+      service.registerAdmin(registerAdminDto, 'wrong-code'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('creates an admin and organization without returning the password', async () => {
+    mockOrganizationModel.create.mockImplementation(async (organization) => ({
+      ...organization,
+    }));
+    mockUserModel.create.mockImplementation(async (admin) => ({ ...admin }));
+
+    const result = await service.registerAdmin(
+      registerAdminDto,
+      'test-admin-registration-code',
+    );
+    const organizationInput = mockOrganizationModel.create.mock.calls[0][0];
+    const adminInput = mockUserModel.create.mock.calls[0][0];
+
+    expect(adminInput.role).toBe('admin');
+    expect(adminInput.password).toEqual(expect.any(String));
+    expect(adminInput.organizationId).toBe(organizationInput._id);
+    expect(result.admin).not.toHaveProperty('password');
+    expect(result.organization.id).toBe(organizationInput._id);
   });
 });

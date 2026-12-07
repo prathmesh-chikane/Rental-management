@@ -2,7 +2,6 @@
 import {
   Injectable,
   NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
 
 import { InjectModel } from '@nestjs/mongoose';
@@ -100,11 +99,14 @@ export class InvoicesService {
       createInvoiceDto.issueDate ||
       new Date().toISOString().split('T')[0];
 
-    const newInvoice = new this.invoiceModel({
-      ...createInvoiceDto,
-      invoiceNo,
-      issueDate,
-    });
+    const newInvoice = new this.invoiceModel(Object.assign(
+      {},
+      createInvoiceDto,
+      {
+        invoiceNo,
+        issueDate,
+      },
+    ));
 
     return newInvoice.save();
   }

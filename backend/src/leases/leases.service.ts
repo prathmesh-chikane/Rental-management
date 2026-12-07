@@ -62,8 +62,8 @@ export class LeasesService implements OnModuleInit {
       .exec();
 
     const now = new Date();
-    const sixtyDaysLater = new Date();
-    sixtyDaysLater.setDate(now.getDate() + 60);
+    const thirtyDaysLater = new Date();
+    thirtyDaysLater.setDate(now.getDate() + 30);
 
     return leases.map((lease) => {
       const leaseObj = lease.toObject();
@@ -73,7 +73,7 @@ export class LeasesService implements OnModuleInit {
       if (!isNaN(end.getTime())) {
         if (end < now) {
           leaseObj.status = 'Expired';
-        } else if (end <= sixtyDaysLater) {
+        } else if (end <= thirtyDaysLater) {
           leaseObj.status = 'Expiring Soon';
         } else {
           leaseObj.status = 'Active';
@@ -105,10 +105,9 @@ export class LeasesService implements OnModuleInit {
       leaseNumber = `LSE-${year}-${randomPart}`;
     }
 
-    const created = new this.leaseModel({
-      ...createLeaseDto,
-      leaseNumber,
-    });
+    const created = new this.leaseModel(
+      Object.assign({}, createLeaseDto, { leaseNumber }),
+    );
 
     return created.save();
   }

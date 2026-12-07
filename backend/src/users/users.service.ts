@@ -61,11 +61,11 @@ export class UsersService {
         const userResponse = savedUser.toObject();
 
         // Password response मधून exclude करणे
-        const { password, ...safeUser } = userResponse;
+        Reflect.deleteProperty(userResponse, 'password');
 
         return {
             message: 'Tenant registered successfully',
-            user: safeUser,
+            user: userResponse,
         };
     }
 }

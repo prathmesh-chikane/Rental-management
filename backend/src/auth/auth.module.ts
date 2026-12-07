@@ -5,6 +5,10 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
 import { User, UserSchema } from '../users/schemas/user.schema.js';
+import {
+  Organization,
+  OrganizationSchema,
+} from '../organizations/schemas/organization.schema.js';
 import { AuthService } from './auth.service.js';
 import { AuthController } from './auth.controller.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
@@ -15,6 +19,10 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
       {
         name: User.name,
         schema: UserSchema,
+      },
+      {
+        name: Organization.name,
+        schema: OrganizationSchema,
       },
     ]),
 

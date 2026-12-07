@@ -1,0 +1,23 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { getModelToken } from '@nestjs/mongoose';
+import { RentPayment } from './schemas/rent-payment.schema.js';
+import { RentPaymentsService } from './rent-payments.service.js';
+
+describe('RentPaymentsService', () => {
+  let service: RentPaymentsService;
+
+  beforeEach(async () => {
+    const testingModule: TestingModule = await Test.createTestingModule({
+      providers: [
+        RentPaymentsService,
+        { provide: getModelToken(RentPayment.name), useValue: {} },
+      ],
+    }).compile();
+
+    service = testingModule.get<RentPaymentsService>(RentPaymentsService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+});

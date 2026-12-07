@@ -13,11 +13,10 @@
 // 6. Available / Busy / Inactive Status
 // =============================================================================
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import {
   Briefcase,
-  CheckCircle2,
   Mail,
   Phone,
   Plus,
@@ -112,16 +111,14 @@ export default function StaffVendorsPage() {
     useState<StaffFormData>({ ...INITIAL_FORM });
 
   const [properties, setProperties] = useState<Property[]>([]);
-  const [isPropertiesLoading, setIsPropertiesLoading] = useState(false);
+  const [isPropertiesLoading, setIsPropertiesLoading] = useState(true);
 
   // ===========================================================================
   // 1. LOAD STAFF FROM DATABASE
   // ===========================================================================
 
-  const loadStaff = async () => {
+  const loadStaff = useCallback(async () => {
     try {
-      setIsLoading(true);
-
       const response = await api.get<Staff[]>("/staff");
 
       setStaffList(Array.isArray(response) ? response : []);
@@ -137,20 +134,13 @@ export default function StaffVendorsPage() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadStaff();
-    loadProperties();
   }, []);
 
   // ===========================================================================
   // 2. properties
   // ===========================================================================
-  const loadProperties = async () => {
+  const loadProperties = useCallback(async () => {
     try {
-      setIsPropertiesLoading(true);
-
       const response = await api.get<Property[]>("/properties");
 
       const propertyList = Array.isArray(response) ? response : [];
@@ -166,7 +156,14 @@ export default function StaffVendorsPage() {
     } finally {
       setIsPropertiesLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    // Data updates occur after the asynchronous API requests settle.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadStaff();
+    void loadProperties();
+  }, [loadProperties, loadStaff]);
 
   // ===========================================================================
   // 3. RESET FORM

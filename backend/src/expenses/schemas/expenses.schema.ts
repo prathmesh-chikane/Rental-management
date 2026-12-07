@@ -14,7 +14,7 @@ export class Expenses {
     @Prop({ required: true, trim: true })
     title: string;
 
-    @Prop({ required: true, enum: EXPENSES_CATEGORIES, default: 'Maintenance' })
+    @Prop({ type: String, required: true, enum: EXPENSES_CATEGORIES, default: 'Maintenance' })
     category: ExpensesCategory;
 
     @Prop({ required: true, min: 0 })
@@ -30,10 +30,10 @@ export class Expenses {
     @Prop({ required: true, default: () => new Date() })
     date: Date;
 
-    @Prop({ required: true, enum: PAYMENT_METHODS, default: 'UPI' })
+    @Prop({ type: String, required: true, enum: PAYMENT_METHODS, default: 'UPI' })
     paymentMethod: PaymentMethod;
 
-    @Prop({ required: true, enum: ['Paid', 'Pending'], default: 'Paid' })
+    @Prop({ type: String, required: true, enum: ['Paid', 'Pending'], default: 'Paid' })
     status: 'Paid' | 'Pending';
 
     @Prop({ default: '' })

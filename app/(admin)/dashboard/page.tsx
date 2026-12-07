@@ -98,6 +98,30 @@ type MaintenanceApiTicket = {
   createdAt: string;
 };
 
+type LeaseApiRecord = {
+  _id?: string;
+  id?: string;
+  leaseNumber: string;
+  tenantName?: string;
+  propertyName?: string;
+  unit?: string;
+  endDate?: string;
+};
+
+type InvoiceApiRecord = {
+  _id?: string;
+  invoiceNo: string;
+  tenantName?: string;
+  propertyName?: string;
+  unit?: string;
+  amount?: number | string;
+  paymentMethod?: string;
+  paidDate?: string;
+  issueDate?: string;
+  dueDate: string;
+  status: string;
+};
+
 type TrendRow = {
   month: string; // like "2026-06"
   billed: number; // rupees
@@ -294,19 +318,17 @@ export default function DashboardPage() {
   }
 
   // Load the real data from the backend.
-  const loadData = useCallback(async (isRefresh: boolean) => {
-    if (isRefresh) setRefreshing(true);
-    setError("");
-
+  const loadData = useCallback(async () => {
     try {
       // 1. Fetch properties, leases, and invoices simultaneously
       const [propsRes, leasesRes, invoicesRes, ticketsRes] = await Promise.allSettled([
         api.get<Property[] | { data: Property[] }>("/properties"),
-        api.get<any[] | { data: any[] }>("/leases"),
-        api.get<any[]>("/invoices"),
+        api.get<LeaseApiRecord[] | { data: LeaseApiRecord[] }>("/leases"),
+        api.get<InvoiceApiRecord[] | { data: InvoiceApiRecord[] }>("/invoices"),
         api.get<MaintenanceApiTicket[] | { data: MaintenanceApiTicket[] }>("/maintenance"),
       ]);
 
+      setError("");
       if (propsRes.status === "fulfilled") {
         const rawProps = propsRes.value;
         const list = Array.isArray(rawProps) ? rawProps : (rawProps.data ?? []);
@@ -370,7 +392,7 @@ export default function DashboardPage() {
         const limitString = formatLocalDate(limit);
 
         newLeases = leases
-          .map((l: any) => {
+          .map((l) => {
             const endDate = String(l.endDate || "").slice(0, 10);
 
             const end = new Date(`${endDate}T00:00:00`);
@@ -389,20 +411,23 @@ export default function DashboardPage() {
             };
           })
           .filter(
-            (l: LeaseRow) =>
+            (l) =>
               l.endDate >= todayString &&
               l.endDate <= limitString
           );
       }
 
 
-      if (invoicesRes.status === "fulfilled" && Array.isArray(invoicesRes.value)) {
-        const invoices = invoicesRes.value;
+      if (invoicesRes.status === "fulfilled") {
+        const response = invoicesRes.value;
+        const invoices = Array.isArray(response)
+          ? response
+          : (response.data ?? []);
 
         // Paid payments
         newPayments = invoices
-          .filter((inv: any) => inv.status === "Paid")
-          .map((inv: any) => ({
+          .filter((inv) => inv.status === "Paid")
+          .map((inv) => ({
             id: inv._id || inv.invoiceNo,
             tenantName: inv.tenantName || "Tenant",
             propertyName: inv.propertyName || "Property",
@@ -416,8 +441,8 @@ export default function DashboardPage() {
         // Overdue invoices
         const now = new Date();
         newOverdue = invoices
-          .filter((inv: any) => inv.status === "Overdue" || (inv.status === "Unpaid" && new Date(inv.dueDate) < now))
-          .map((inv: any) => {
+          .filter((inv) => inv.status === "Overdue" || (inv.status === "Unpaid" && new Date(inv.dueDate) < now))
+          .map((inv) => {
             const due = new Date(inv.dueDate);
             const diffDays = Math.max(1, Math.floor((now.getTime() - due.getTime()) / (1000 * 60 * 60 * 24)));
             return {
@@ -470,9 +495,17 @@ export default function DashboardPage() {
     }
   }, []);
 
+  const handleRefresh = () => {
+    setRefreshing(true);
+    setError("");
+    void loadData();
+  };
+
   // Load once when the page opens, and listen to storage updates.
   useEffect(() => {
-    loadData(false);
+    // Data updates occur after the asynchronous API requests settle.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadData();
 
     function handleStorageChange(e: StorageEvent) {
       if (e.key === PROPERTIES_STORAGE_KEY) {
@@ -516,7 +549,7 @@ export default function DashboardPage() {
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
-          onClick={() => loadData(true)}
+          onClick={handleRefresh}
           disabled={loading || refreshing}
           className="gap-2"
         >
@@ -544,7 +577,7 @@ export default function DashboardPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => loadData(true)}
+            onClick={handleRefresh}
             disabled={refreshing}
             className="gap-1.5 border-rose-300 bg-white text-rose-800"
           >

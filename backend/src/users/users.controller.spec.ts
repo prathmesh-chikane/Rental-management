@@ -7,12 +7,12 @@ describe('UsersController', () => {
   let controller: UsersController;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    const testingModule: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
       providers: [{ provide: UsersService, useValue: {} }],
     }).compile();
 
-    controller = module.get<UsersController>(UsersController);
+    controller = testingModule.get<UsersController>(UsersController);
   });
 
   it('should be defined', () => {

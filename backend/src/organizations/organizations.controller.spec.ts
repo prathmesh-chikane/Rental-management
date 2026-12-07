@@ -7,7 +7,7 @@ describe('OrganizationsController', () => {
   let controller: OrganizationsController;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    const testingModule: TestingModule = await Test.createTestingModule({
       controllers: [OrganizationsController],
       providers: [
         {
@@ -17,7 +17,7 @@ describe('OrganizationsController', () => {
       ],
     }).compile();
 
-    controller = module.get<OrganizationsController>(
+    controller = testingModule.get<OrganizationsController>(
       OrganizationsController,
     );
   });

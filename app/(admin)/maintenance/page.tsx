@@ -10,7 +10,6 @@ import {
   Clock,
   Eye,
   Home,
-  MessageSquare,
   Play,
   Plus,
   RotateCcw,
@@ -196,9 +195,11 @@ export default function MaintenancePage() {
   // ---------------------------------------------------------------------------
 
   useEffect(() => {
-    loadTickets();
-    loadProperties();
-    loadStaff();
+    // These functions update state only after their asynchronous requests.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadTickets();
+    void loadProperties();
+    void loadStaff();
   }, []);
 
   // ---------------------------------------------------------------------------
@@ -435,7 +436,7 @@ export default function MaintenancePage() {
 
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                <th className="py-3.5 pl-6 pr-4">Ticket & Issue</th>
+                <th className="py-3.5 pl-6 pr-4">Issue</th>
                 <th className="px-4 py-3.5">Property & Unit</th>
                 <th className="px-4 py-3.5">Category</th>
                 <th className="px-4 py-3.5">Priority</th>
@@ -451,16 +452,26 @@ export default function MaintenancePage() {
               {filteredTickets.map((t) => (
                 <tr
                   key={t._id}
-                  className="transition hover:bg-slate-50/50"
+                  onClick={() => {
+                    setSelectedTicket(t);        // kontha record click zala to save kara
+                    setIsViewModalOpen(true);    // details modal ughada
+                  }}
+                  className="cursor-pointer transition hover:bg-slate-50/50"
                 >
                   <td className="py-4 pl-6 pr-4">
-                    <p className="font-mono text-xs font-bold text-slate-400">
+                    {/* <p className="font-mono text-xs font-bold text-slate-400">
                       {t.ticketNo}
-                    </p>
+                    </p> */}
 
-                    <p className="mt-0.5 font-bold text-slate-900">
-                      {t.title}
-                    </p>
+                    <div className="group relative mt-0.5 max-w-[220px]">
+                      <p className="truncate font-bold text-slate-900">
+                        {t.title}
+                      </p>
+
+                      <div className="invisible absolute left-0 top-full z-50 mt-1 rounded-md bg-slate-900 px-3 py-2 text-xs text-white shadow-lg group-hover:visible">
+                        {t.title}
+                      </div>
+                    </div>
                   </td>
 
                   <td className="px-4 py-4">
@@ -502,7 +513,7 @@ export default function MaintenancePage() {
 
                   <td className="px-4 py-4">
                     <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${t.status === "Resolved"
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs whitespace-nowrap font-semibold ${t.status === "Resolved"
                         ? "bg-emerald-50 text-emerald-700"
                         : t.status === "In Progress"
                           ? "bg-sky-50 text-sky-700"
@@ -516,7 +527,8 @@ export default function MaintenancePage() {
                   <td className="py-4 pl-4 pr-6 text-center">
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         setSelectedTicket(t);
                         setIsViewModalOpen(true);
                       }}
@@ -796,7 +808,7 @@ export default function MaintenancePage() {
                   <Calendar className="h-4 w-4 text-slate-400" />
                   <span>
                     Reported:{" "}
-                    {new Date(selectedTicket.createdAt || Date.now()).toLocaleDateString("en-IN", {
+                    {new Date(selectedTicket.createdAt).toLocaleDateString("en-IN", {
                       day: "numeric",
                       month: "short",
                       year: "numeric",
@@ -1044,7 +1056,7 @@ export default function MaintenancePage() {
                     <div>
                       <p className="text-[11px] text-slate-400">
                         {new Date(
-                          selectedTicket.createdAt || Date.now()
+                          selectedTicket.createdAt
                         ).toLocaleString("en-IN", {
                           day: "2-digit",
                           month: "short",
@@ -1095,7 +1107,7 @@ export default function MaintenancePage() {
                       <div>
                         <p className="text-[11px] text-slate-400">
                           {new Date(
-                            selectedTicket.updatedAt || Date.now()
+                            selectedTicket.updatedAt || selectedTicket.createdAt
                           ).toLocaleString("en-IN", {
                             day: "2-digit",
                             month: "short",
@@ -1128,7 +1140,7 @@ export default function MaintenancePage() {
                       <div>
                         <p className="text-[11px] text-slate-400">
                           {new Date(
-                            selectedTicket.updatedAt || Date.now()
+                            selectedTicket.updatedAt || selectedTicket.createdAt
                           ).toLocaleString("en-IN", {
                             day: "2-digit",
                             month: "short",

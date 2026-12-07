@@ -34,4 +34,7 @@ async function bootstrap() {
   console.log(`API URL: http://localhost:${port}/trishul/`);
 }
 
-bootstrap();
+void bootstrap().catch((error: unknown) => {
+  console.error('Backend failed to start', error);
+  process.exitCode = 1;
+});

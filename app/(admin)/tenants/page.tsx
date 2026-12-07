@@ -1,33 +1,30 @@
 "use client";
 
 // =============================================================================
-// app/(admin)/tenants/page.tsx
+// app/(admin)/tenants/page.tsx — TENANTS DIRECTORY
 //
-// Tenant Management with Full CRUD & In-Page Step-by-Step Form
-// - 100% English Labels & Instructions
-// - Large, Clear Font Sizes & High-Contrast Typography
-// - Real / Available Properties Selector (Checkbox / Radio Cards)
-//   (Only properties that have vacant units or are marked Available can be selected)
-// - Strong Form Validation on each step:
-//   * Name (Min 2 chars), Phone (10-15 digits), Email (Valid regex)
-//   * Property selection required, Unit number required
-//   * Rent (Positive number), Lease dates (End date after move-in date)
-//   * Aadhaar (Valid 12 digits or formatted)
-// - Actual Persistent Data Storage (MongoDB API with Local Storage fallback)
+// Ha page kay karto:
+//  1. Tenants chi list dakhavto (search, status filter, pagination)
+//  2. Row var click kelyavar tenant chi purna mahiti (View dialog) dakhavto
+//  3. "Add New Tenant" / Edit sathi 4-step form (page chya aat) dakhavto
+//  4. Tenant delete karto
+//  5. Data MongoDB (API) madhun yeto. Server band asel tarach localStorage cha cache vaprto
+//
+// File che sections:
+//  1. Types          2. Constants      3. Helper functions
+//  4. Small UI parts 5. Main page      6. UI (JSX)
 // =============================================================================
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AlertCircle,
-  Building2,
   Calendar,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   FileCheck,
-  Home,
-  IndianRupee,
+  FileText,
   Loader2,
   Mail,
   MapPin,
@@ -39,17 +36,32 @@ import {
   ShieldCheck,
   Trash2,
   User,
-  Users,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import { api } from "@/lib/api-client";
 import { cleanProperty, type Property } from "../properties/property-utils";
 
-// -----------------------------------------------------------------------------
-// 1. DATA TYPES
-// -----------------------------------------------------------------------------
+// =============================================================================
+// 1. TYPES
+// =============================================================================
 
+// Database madhla ek tenant
 export type Tenant = {
   _id: string;
   name: string;
@@ -69,7 +81,10 @@ export type Tenant = {
   notes: string;
 };
 
-// Available Property Type for Selection
+// Tenant save karatana backend la pathavaycha data (_id nasto)
+type TenantPayload = Omit<Tenant, "_id">;
+
+// Step 2 madhe dakhvlelya property card sathi data
 type PropertyOption = {
   id: string;
   name: string;
@@ -81,169 +96,27 @@ type PropertyOption = {
   isAvailable: boolean;
 };
 
-// -----------------------------------------------------------------------------
-// 2. INITIAL BASE DATA
-// -----------------------------------------------------------------------------
-
-// One unit (flat / shop) of a property, as the backend sends it
+// Ek unit (flat / shop), backend jasa pathavto tasa
 type UnitOption = {
   unitNumber: string;
   wing: string;
   type: string;
-  status: string; // "Vacant" | "Occupied" | "Maintenance"
+  status: string; // "vacant" | "occupied" | "maintenance"
 };
 
-// A real MongoDB id looks like 64f1a2b3c4d5e6f7a8b9c0d1. Demo properties ("prop-1") do not.
-const isRealId = (id: string) => /^[a-f0-9]{24}$/i.test(id);
-
-const DEFAULT_PROPERTY_OPTIONS: PropertyOption[] = [
-  {
-    id: "prop-1",
-    name: "Greenfield Heights",
-    location: "Andheri West, Mumbai",
-    totalUnits: 24,
-    occupied: 22,
-    vacant: 2,
-    suggestedRent: 42000,
-    isAvailable: true,
-  },
-  {
-    id: "prop-2",
-    name: "Lakeview Towers",
-    location: "Powai, Mumbai",
-    totalUnits: 30,
-    occupied: 27,
-    vacant: 3,
-    suggestedRent: 55000,
-    isAvailable: true,
-  },
-  {
-    id: "prop-3",
-    name: "Royal Palms Residency",
-    location: "Thane West",
-    totalUnits: 10,
-    occupied: 8,
-    vacant: 2,
-    suggestedRent: 85000,
-    isAvailable: true,
-  },
-  {
-    id: "prop-4",
-    name: "Silver Oak Enclave",
-    location: "Kandivali East",
-    totalUnits: 12,
-    occupied: 9,
-    vacant: 3,
-    suggestedRent: 18500,
-    isAvailable: true,
-  },
-  {
-    id: "prop-5",
-    name: "Sea Breeze Studios",
-    location: "Bandra West",
-    totalUnits: 6,
-    occupied: 3,
-    vacant: 3,
-    suggestedRent: 24000,
-    isAvailable: true,
-  },
-  {
-    id: "prop-6",
-    name: "Orchid Park",
-    location: "Navi Mumbai",
-    totalUnits: 2,
-    occupied: 2,
-    vacant: 0,
-    suggestedRent: 14000,
-    isAvailable: false, // Fully occupied!
-  },
-];
-
-const INITIAL_BASE_TENANTS: Tenant[] = [
-  {
-    _id: "t-1",
-    name: "Vikram Joshi",
-    email: "vikram.joshi@example.com",
-    phone: "+91 98201 12345",
-    emergencyContact: "+91 98201 54321",
-    propertyName: "Greenfield Heights",
-    unit: "Flat 204",
-    wing: "Wing A",
-    monthlyRent: 42000,
-    securityDeposit: 126000,
-    moveInDate: "2025-11-01",
-    leaseEndDate: "2027-10-31",
-    aadhaarNumber: "1234 5678 4589",
-    policeVerification: "Verified",
-    status: "active",
-    notes: "Senior Software Engineer. Rent paid on 1st of every month.",
-  },
-  {
-    _id: "t-2",
-    name: "Neha Kapoor",
-    email: "neha.kapoor@example.com",
-    phone: "+91 98111 22334",
-    emergencyContact: "+91 98111 44332",
-    propertyName: "Royal Palms Residency",
-    unit: "Villa 02",
-    wing: "Phase 1",
-    monthlyRent: 85000,
-    securityDeposit: 255000,
-    moveInDate: "2026-01-15",
-    leaseEndDate: "2028-01-14",
-    aadhaarNumber: "9876 5432 9821",
-    policeVerification: "Verified",
-    status: "active",
-    notes: "Corporate Director. 24 months fixed agreement.",
-  },
-  {
-    _id: "t-3",
-    name: "Arjun Mehta",
-    email: "arjun.mehta@example.com",
-    phone: "+91 98333 44556",
-    emergencyContact: "+91 98333 66554",
-    propertyName: "Silver Oak Enclave",
-    unit: "Studio 105",
-    wing: "Block B",
-    monthlyRent: 18500,
-    securityDeposit: 55500,
-    moveInDate: "2025-06-01",
-    leaseEndDate: "2026-05-31",
-    aadhaarNumber: "4567 8901 3341",
-    policeVerification: "In Progress",
-    status: "active",
-    notes: "Freelance Architect.",
-  },
-  {
-    _id: "t-4",
-    name: "Sunita Verma",
-    email: "sunita.v@example.com",
-    phone: "+91 98444 55667",
-    emergencyContact: "+91 98444 77665",
-    propertyName: "Greenfield Heights",
-    unit: "Flat 101",
-    wing: "Wing B",
-    monthlyRent: 18000,
-    securityDeposit: 54000,
-    moveInDate: "2024-12-01",
-    leaseEndDate: "2026-11-30",
-    aadhaarNumber: "7890 1234 1122",
-    policeVerification: "Verified",
-    status: "active",
-    notes: "Follow up for lease renewal.",
-  },
-];
+// =============================================================================
+// 2. CONSTANTS
+// =============================================================================
 
 const LOCAL_STORAGE_KEY = "rental_management_actual_tenants";
-// Key used to share property occupancy counts with the Properties page
-const PROPERTIES_OCCUPANCY_KEY = "rental_management_actual_properties";
 
+// Form cha survatiche (khali) values. Kuthlahi demo data nahi.
 const INITIAL_FORM = {
   name: "",
   email: "",
   phone: "",
   emergencyContact: "",
-  propertyName: "Greenfield Heights",
+  propertyName: "",
   unit: "",
   wing: "",
   monthlyRent: "",
@@ -256,11 +129,45 @@ const INITIAL_FORM = {
   notes: "",
 };
 
-// -----------------------------------------------------------------------------
-// 2B. AADHAAR / FORM HELPERS
-// -----------------------------------------------------------------------------
+type TenantForm = typeof INITIAL_FORM;
 
-// Verhoeff checksum tables (the algorithm UIDAI uses for the 12th digit of Aadhaar)
+// 4 steps chi list (upar stepper madhe dakhavnyasathi)
+const STEPS = [
+  { num: 1, title: "1. Personal Info", desc: "Full name & contact" },
+  { num: 2, title: "2. Available Property", desc: "Select vacant property" },
+  { num: 3, title: "3. Rent & Duration", desc: "Monthly rent & term" },
+  { num: 4, title: "4. Verification & KYC", desc: "Aadhaar & police status" },
+];
+
+// =============================================================================
+// 3. HELPER FUNCTIONS
+// =============================================================================
+
+// ---- 3A. localStorage (server band asel tevha vaprayche cache) ----
+
+function saveToLocal(list: Tenant[]) {
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // storage full asel tar ignore kara
+  }
+}
+
+function readFromLocal(): Tenant[] {
+  try {
+    const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+    return stored ? (JSON.parse(stored) as Tenant[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+// ---- 3B. Real MongoDB id aahe ka te tapasto ----
+// Real id asa distto: 64f1a2b3c4d5e6f7a8b9c0d1 (24 hex characters)
+const isRealId = (id: string) => /^[a-f0-9]{24}$/i.test(id);
+
+// ---- 3C. Aadhaar validation ----
+// Verhoeff checksum tables (Aadhaar chya shevtcha 12va digit tapasnyasathi UIDAI hich algorithm vapart)
 const VERHOEFF_D = [
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
   [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
@@ -293,13 +200,13 @@ function passesVerhoeff(num: string): boolean {
   return c === 0;
 }
 
-/** Keeps only digits (max 12) and shows them as "1234 5678 9012". */
+// Fakta digits thevto (max 12) aani "1234 5678 9012" asa dakhavto
 function formatAadhaar(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 12);
   return digits.replace(/(\d{4})(?=\d)/g, "$1 ").trim();
 }
 
-/** Returns an error message, or "" when the Aadhaar number is valid. */
+// Error message deto. Aadhaar barobar asel tar "" (rikama) deto.
 function getAadhaarError(value: string): string {
   const digits = value.replace(/\D/g, "");
   if (digits.length === 0) return "Aadhaar number is required.";
@@ -309,7 +216,7 @@ function getAadhaarError(value: string): string {
   return "";
 }
 
-/** Normalised 10-digit Indian mobile (strips +91 / 0 / spaces / dashes). */
+// ---- 3D. Phone number saaf karto: +91 / 0 / space / dash kadhun 10 digits deto ----
 function cleanPhone(value: string): string {
   const digits = value.replace(/\D/g, "");
   if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
@@ -317,143 +224,190 @@ function cleanPhone(value: string): string {
   return digits;
 }
 
-// -----------------------------------------------------------------------------
-// 3. MAIN COMPONENT
-// -----------------------------------------------------------------------------
+// ---- 3E. Styling helpers ----
+
+// Input box chi styling. Error asel tar laal border.
+function inputClass(hasError: boolean): string {
+  const base =
+    "mt-2 h-12 w-full rounded-xl border px-4 text-base font-medium text-slate-900 outline-none transition";
+  return hasError
+    ? `${base} border-rose-400 bg-rose-50/30 focus:border-rose-500`
+    : `${base} border-slate-300 bg-white focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20`;
+}
+
+// Police verification badge cha rang
+function verificationClass(status: string): string {
+  if (status === "Verified") return "bg-emerald-50 text-emerald-700";
+  if (status === "In Progress") return "bg-sky-50 text-sky-700";
+  return "bg-amber-50 text-amber-700";
+}
+
+// =============================================================================
+// 4. SMALL UI PARTS
+// =============================================================================
+
+// Label + input + error message ek jaga. Form madhe vaparla aahe.
+function Field({
+  label,
+  required,
+  error,
+  className = "",
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <label className="block text-sm font-bold text-slate-800">
+        {label} {required && <span className="text-rose-500">*</span>}
+      </label>
+      {children}
+      {error && <p className="mt-1 text-xs font-bold text-rose-600">{error}</p>}
+    </div>
+  );
+}
+
+// Prathyek step chya varcha heading
+function StepHeading({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <div className="border-b border-slate-100 pb-3">
+      <h3 className="text-lg font-bold text-slate-900">{title}</h3>
+      <p className="text-sm text-slate-500">{subtitle}</p>
+    </div>
+  );
+}
+
+// View dialog madhla ek "label + value" box
+function InfoItem({
+  label,
+  icon,
+  className = "",
+  children,
+}: {
+  label: string;
+  icon: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`space-y-1 ${className}`}>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+      <div className="flex items-center gap-1.5 font-medium text-slate-800 break-all">
+        {icon}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// =============================================================================
+// 5. MAIN PAGE
+// =============================================================================
 
 export default function TenantsPage() {
+  // ---------------------------------------------------------------------------
+  // 5A. STATES
+  // ---------------------------------------------------------------------------
+
+  // Data
   const [tenants, setTenants] = useState<Tenant[]>([]);
-  const [properties, setProperties] = useState<PropertyOption[]>(DEFAULT_PROPERTY_OPTIONS);
+  const [properties, setProperties] = useState<PropertyOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Search & Filter
+  // Search + filter
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  // Step-by-Step Form Control
+  // Pagination + View dialog
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [viewingTenant, setViewingTenant] = useState<Tenant | null>(null);
+
+  // 4-step form
   const [showStepForm, setShowStepForm] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [formData, setFormData] = useState<TenantForm>(INITIAL_FORM);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Units (A-101 ...) of the property selected in Step 2
-  const [unitOptions, setUnitOptions] = useState<UnitOption[]>([]);
-  const [unitsLoading, setUnitsLoading] = useState(false);
+  // Step 2 madhe nivadlelya property che units (A-101 ...)
+  const [unitsForProperty, setUnitsForProperty] = useState<{
+    propertyId: string;
+    options: UnitOption[];
+  } | null>(null);
 
-  // Helper to persist tenants in localStorage
-  const saveToLocal = (list: Tenant[]) => {
+  // ---------------------------------------------------------------------------
+  // 5B. LOAD DATA (properties + tenants)
+  // ---------------------------------------------------------------------------
+
+  const loadData = useCallback(async () => {
+    // 1) Properties aana (/properties)
     try {
-      if (typeof window !== "undefined") {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
-      }
+      const response = await api.get<Property[] | { data: Property[] }>("/properties");
+      const list = Array.isArray(response) ? response : (response?.data ?? []);
+
+      const mapped: PropertyOption[] = list.map(cleanProperty).map((p) => {
+        const totalUnits = p.units || 1;
+        const occupied = p.occupied || 0;
+        const vacant = Math.max(0, totalUnits - occupied);
+        return {
+          id: String(p._id || p.id || p.name),
+          name: p.name,
+          location: p.location || "",
+          totalUnits,
+          occupied,
+          vacant,
+          suggestedRent: p.rent || 0,
+          isAvailable: vacant > 0,
+        };
+      });
+      setProperties(mapped);
     } catch {
-      // Ignore storage quota error
-    }
-  };
-
-  // Helper to sync property occupancy counts to localStorage so Properties page stays in sync.
-  // Called after every add / edit / delete operation.
-  const savePropertyOccupancyToLocal = (props: PropertyOption[]) => {
-    try {
-      if (typeof window !== "undefined") {
-        const overrides = props.map((p) => ({ name: p.name, occupied: p.occupied }));
-        localStorage.setItem(PROPERTIES_OCCUPANCY_KEY, JSON.stringify(overrides));
-      }
-    } catch {
-      // Ignore storage quota error
-    }
-  };
-
-  // Load Tenants & Properties from API
-  const loadData = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-
-    // 1. Fetch Real Properties from /properties
-    try {
-      const propResponse = await api.get<Property[] | { data: Property[] }>("/properties");
-      const propList = Array.isArray(propResponse) ? propResponse : (propResponse?.data ?? []);
-      if (propList && propList.length > 0) {
-        const cleaned = propList.map(cleanProperty);
-        const mapped: PropertyOption[] = cleaned.map((p) => {
-          const totalUnits = p.units || 1;
-          const occupied = p.occupied || 0;
-          const vacant = Math.max(0, totalUnits - occupied);
-          return {
-            id: String(p._id || p.id || p.name),
-            name: p.name,
-            location: p.location || "Mumbai, India",
-            totalUnits,
-            occupied,
-            vacant,
-            suggestedRent: p.rent || 25000,
-            isAvailable: vacant > 0,
-          };
-        });
-        setProperties(mapped);
-      }
-    } catch {
-      // Keep DEFAULT_PROPERTY_OPTIONS
+      // Server band asel tar properties tashich rahu dya
     }
 
-    // 2. Fetch Tenants
-    let localData: Tenant[] = [];
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (stored) localData = JSON.parse(stored);
-      } catch {
-        localData = [];
-      }
-    }
-
+    // 2) Tenants aana (/tenants)
     try {
       const response = await api.get<Tenant[] | { data: Tenant[] }>("/tenants");
       const list = Array.isArray(response) ? response : (response?.data ?? []);
 
-      if (list && list.length > 0) {
-        setTenants(list);
-        saveToLocal(list);
-      } else if (localData.length > 0) {
-        setTenants(localData);
-      } else {
-        setTenants(INITIAL_BASE_TENANTS);
-        saveToLocal(INITIAL_BASE_TENANTS);
-      }
+      // Database madhe jasa aahe tasach dakhva (rikama asel tar rikama)
+      setTenants(list);
+      saveToLocal(list);
     } catch {
-      if (localData.length > 0) {
-        setTenants(localData);
-      } else {
-        setTenants(INITIAL_BASE_TENANTS);
-        saveToLocal(INITIAL_BASE_TENANTS);
-      }
+      // Fakta server band asel tevhach local cache vapra
+      setTenants(readFromLocal());
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
-  // Manual Refresh Handler
-  const handleRefresh = async () => {
-    if (refreshing) return;
 
-    try {
-      await loadData(true);
-    } catch (error) {
-      console.error("Failed to refresh tenants:", error);
+  useEffect(() => {
+    // Data updates occur after the asynchronous API requests settle.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadData();
+  }, [loadData]);
+
+  const handleRefresh = () => {
+    if (!refreshing) {
+      setRefreshing(true);
+      void loadData();
     }
   };
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  // ---------------------------------------------------------------------------
+  // 5C. PROFILE COMPLETE AAHE KA? ("Verified" option lock/unlock karnyasathi)
+  // Notes sodun sarve fields bharleli pahijet.
+  // ---------------------------------------------------------------------------
 
-  // ---------------------------------------------------------------------------
-  // PROFILE COMPLETENESS -> controls the "Verified" status option
-  // Every field (except Notes) must be filled and valid.
-  // ---------------------------------------------------------------------------
   const missingFields = useMemo(() => {
     const missing: string[] = [];
     const f = formData;
@@ -475,30 +429,29 @@ export default function TenantsPage() {
 
   const isProfileComplete = missingFields.length === 0;
 
-  // If something gets cleared after "Verified" was chosen, drop back to Pending.
-  useEffect(() => {
-    if (!isProfileComplete && formData.policeVerification === "Verified") {
-      setFormData((prev) => ({ ...prev, policeVerification: "Pending" }));
-    }
-  }, [isProfileComplete, formData.policeVerification]);
-
   // ---------------------------------------------------------------------------
-  // UNITS: vacant-unit dropdown + assigning the unit to the tenant
+  // 5D. UNITS (vacant unit dropdown)
   // ---------------------------------------------------------------------------
-  const selectedPropertyId = useMemo(
-    () => properties.find((p) => p.name === formData.propertyName)?.id ?? "",
-    [properties, formData.propertyName],
-  );
 
-  // Load the units whenever the form is open and the selected property changes
+  const findPropertyId = (name: string) => properties.find((p) => p.name === name)?.id ?? "";
+  const selectedPropertyId = findPropertyId(formData.propertyName);
+  const unitOptions =
+    unitsForProperty?.propertyId === selectedPropertyId
+      ? unitsForProperty.options
+      : [];
+  const unitsLoading =
+    showStepForm &&
+    isRealId(selectedPropertyId) &&
+    unitsForProperty?.propertyId !== selectedPropertyId;
+
+  // Form ughadla aani property badalli ki tya property che units aana
   useEffect(() => {
     if (!showStepForm || !isRealId(selectedPropertyId)) {
-      setUnitOptions([]);
       return;
     }
 
     let cancelled = false;
-    setUnitsLoading(true);
+
     api
       .get<unknown[] | { data: unknown[] }>(`/properties/${selectedPropertyId}/units`)
       .then((response) => {
@@ -512,13 +465,15 @@ export default function TenantsPage() {
             status: String(r.status ?? "vacant").toLowerCase(),
           };
         });
-        if (!cancelled) setUnitOptions(list);
+        if (!cancelled) {
+          setUnitsForProperty({ propertyId: selectedPropertyId, options: list });
+        }
       })
       .catch(() => {
-        if (!cancelled) setUnitOptions([]); // backend offline: the page falls back to typing the flat number
-      })
-      .finally(() => {
-        if (!cancelled) setUnitsLoading(false);
+        // Server band asel tar user flat number type karel
+        if (!cancelled) {
+          setUnitsForProperty({ propertyId: selectedPropertyId, options: [] });
+        }
       });
 
     return () => {
@@ -529,7 +484,7 @@ export default function TenantsPage() {
   const editingTenant = tenants.find((t) => t._id === editingId) ?? null;
   const hasRealUnits = unitOptions.length > 0;
 
-  // Vacant units + the unit this tenant already lives in (when editing)
+  // Dropdown madhe: vacant units + edit karatana tenant cha swatacha unit
   const selectableUnits = unitOptions.filter(
     (u) =>
       u.status === "vacant" ||
@@ -538,9 +493,8 @@ export default function TenantsPage() {
         editingTenant.unit === u.unitNumber),
   );
 
-  const findPropertyId = (name: string) => properties.find((p) => p.name === name)?.id ?? "";
-
-  // Saves who lives in which unit. Returns an error message, or "" when everything is fine.
+  // Konata tenant konatya unit madhe rahto te backend la sangto.
+  // Error asel tar message deto, sagle theek asel tar "" deto.
   const applyUnitChange = async (
     old: Tenant | null,
     next: { propertyName: string; unit: string; status: "active" | "inactive" },
@@ -557,62 +511,81 @@ export default function TenantsPage() {
     const oldAssigned = old !== null && old.status === "active" && isRealId(oldPropertyId);
     const sameUnit = oldAssigned && oldPropertyId === newPropertyId && old?.unit === next.unit;
 
-    try {
-      // 1) take the new unit first (fails if somebody else got it; safe to repeat for the same tenant)
-      if (wantAssigned) {
-        await api.post(`/properties/${newPropertyId}/units/${encodeURIComponent(next.unit)}/assign`, { tenantId });
+    // 1) Aadhi navin unit ghya (dusryane ghetla asel tar ithe error yeil)
+    if (wantAssigned) {
+      try {
+        await api.post(
+          `/properties/${newPropertyId}/units/${encodeURIComponent(next.unit)}/assign`,
+          { tenantId },
+        );
+      } catch (error) {
+        return error instanceof Error ? error.message : "Could not assign this unit. Please choose another.";
       }
-    } catch (error) {
-      return error instanceof Error ? error.message : "Could not assign this unit. Please choose another.";
     }
 
-    // 2) then free the old one
+    // 2) Mag junya unit la mokla kara
     if (old && oldAssigned && !(wantAssigned && sameUnit)) {
       try {
-        await api.post(`/properties/${oldPropertyId}/units/${encodeURIComponent(old.unit)}/release`, { tenantId });
+        await api.post(
+          `/properties/${oldPropertyId}/units/${encodeURIComponent(old.unit)}/release`,
+          { tenantId },
+        );
       } catch {
-        // already free or backend offline - nothing to do
+        // already mokla aahe kiva server band aahe — kahi karayche nahi
       }
     }
     return "";
   };
 
-  // Open Create Form
-  const handleOpenCreateForm = () => {
-    setEditingId(null);
-    // Auto-select the first available property
-    const firstAvailable = properties.find((p) => p.isAvailable)?.name || properties[0]?.name || "";
-    setFormData({
-      ...INITIAL_FORM,
-      propertyName: firstAvailable,
-    });
-    setErrors({});
-    setFormError("");
-    setCurrentStep(1);
-    setShowStepForm(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  // Property che occupied / vacant count local screen var badalto (+1 kiva -1)
+  const changeOccupied = (propertyName: string, delta: number) => {
+    setProperties((prev) =>
+      prev.map((prop) => {
+        if (prop.name !== propertyName) return prop;
+        const occupied = Math.max(0, Math.min(prop.totalUnits, prop.occupied + delta));
+        const vacant = prop.totalUnits - occupied;
+        return { ...prop, occupied, vacant, isAvailable: vacant > 0 };
+      }),
+    );
   };
 
-  // Open Edit Form
-  const handleOpenEditForm = (tenant: Tenant) => {
-    setEditingId(tenant._id);
-    setFormData({
-      name: tenant.name,
-      email: tenant.email,
-      phone: tenant.phone,
-      emergencyContact: tenant.emergencyContact || "",
-      propertyName: tenant.propertyName || properties[0]?.name || "",
-      unit: tenant.unit || "",
-      wing: tenant.wing || "",
-      monthlyRent: String(tenant.monthlyRent || ""),
-      securityDeposit: String(tenant.securityDeposit || ""),
-      moveInDate: tenant.moveInDate || "",
-      leaseEndDate: tenant.leaseEndDate || "",
-      aadhaarNumber: tenant.aadhaarNumber || "",
-      policeVerification: tenant.policeVerification || "Pending",
-      status: tenant.status || "active",
-      notes: tenant.notes || "",
-    });
+  // ---------------------------------------------------------------------------
+  // 5E. FORM OPEN / FIELD UPDATE
+  // ---------------------------------------------------------------------------
+
+  // Ek field badalto + tya field cha error kadhto
+  const setField = <K extends keyof TenantForm>(field: K, value: TenantForm[K]) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: "" }));
+  };
+
+  const openForm = (tenant: Tenant | null) => {
+    if (tenant) {
+      // Edit mode: tenant cha data form madhe bhara
+      setEditingId(tenant._id);
+      setFormData({
+        name: tenant.name,
+        email: tenant.email,
+        phone: tenant.phone,
+        emergencyContact: tenant.emergencyContact || "",
+        propertyName: tenant.propertyName || properties[0]?.name || "",
+        unit: tenant.unit || "",
+        wing: tenant.wing || "",
+        monthlyRent: String(tenant.monthlyRent || ""),
+        securityDeposit: String(tenant.securityDeposit || ""),
+        moveInDate: tenant.moveInDate || "",
+        leaseEndDate: tenant.leaseEndDate || "",
+        aadhaarNumber: tenant.aadhaarNumber || "",
+        policeVerification: tenant.policeVerification || "Pending",
+        status: tenant.status || "active",
+        notes: tenant.notes || "",
+      });
+    } else {
+      // Create mode: pahili available property aapoaap nivda
+      const firstAvailable = properties.find((p) => p.isAvailable)?.name || properties[0]?.name || "";
+      setEditingId(null);
+      setFormData({ ...INITIAL_FORM, propertyName: firstAvailable });
+    }
     setErrors({});
     setFormError("");
     setCurrentStep(1);
@@ -621,13 +594,14 @@ export default function TenantsPage() {
   };
 
   // ---------------------------------------------------------------------------
-  // STEP VALIDATIONS
+  // 5F. STEP VALIDATION
   // ---------------------------------------------------------------------------
-  const validateStep = (stepNumber: number): boolean => {
+
+  const validateStep = (step: number): boolean => {
     const newErrors: Record<string, string> = {};
     setFormError("");
 
-    if (stepNumber === 1) {
+    if (step === 1) {
       // Name
       if (!formData.name.trim()) {
         newErrors.name = "Full name is required.";
@@ -638,19 +612,20 @@ export default function TenantsPage() {
       }
 
       // Phone
-      const phoneClean = cleanPhone(formData.phone);
       if (!formData.phone.trim()) {
         newErrors.phone = "Phone number is required.";
-      } else if (!/^[6-9][0-9]{9}$/.test(phoneClean)) {
+      } else if (!/^[6-9][0-9]{9}$/.test(cleanPhone(formData.phone))) {
         newErrors.phone = "Enter a valid 10-digit mobile number (starts with 6-9).";
       }
 
-      // Email (optional, but if provided must be valid)
+      // Email (optional, pan dilela asel tar barobar pahije)
       if (formData.email.trim() && !/^\S+@\S+\.\S+$/.test(formData.email.trim())) {
         newErrors.email = "Enter a valid email address (e.g. name@domain.com).";
       }
-    } else if (stepNumber === 2) {
-      // Property selection
+    }
+
+    if (step === 2) {
+      // Property
       if (!formData.propertyName) {
         newErrors.propertyName = "Please select an available property.";
       } else {
@@ -668,19 +643,24 @@ export default function TenantsPage() {
       } else if (hasRealUnits && !selectableUnits.some((u) => u.unitNumber === formData.unit)) {
         newErrors.unit = "Please select a vacant unit from the list.";
       }
-    } else if (stepNumber === 3) {
+    }
+
+    if (step === 3) {
       // Rent
-      const rentNum = Number(formData.monthlyRent);
-      if (!formData.monthlyRent || isNaN(rentNum) || rentNum <= 0) {
+      const rent = Number(formData.monthlyRent);
+      if (!formData.monthlyRent || isNaN(rent) || rent <= 0) {
         newErrors.monthlyRent = "Enter a valid monthly rent amount (greater than ₹0).";
       }
 
-      // Security Deposit
-      if (formData.securityDeposit && (isNaN(Number(formData.securityDeposit)) || Number(formData.securityDeposit) < 0)) {
+      // Deposit
+      if (
+        formData.securityDeposit &&
+        (isNaN(Number(formData.securityDeposit)) || Number(formData.securityDeposit) < 0)
+      ) {
         newErrors.securityDeposit = "Security deposit cannot be negative.";
       }
 
-      // Dates validation
+      // Dates
       if (formData.leaseEndDate && !formData.moveInDate) {
         newErrors.leaseEndDate = "Select the move-in date first.";
       } else if (formData.moveInDate && formData.leaseEndDate) {
@@ -688,16 +668,16 @@ export default function TenantsPage() {
           newErrors.leaseEndDate = "Lease end date must be after the move-in date.";
         }
       }
-    } else if (stepNumber === 4) {
-      // Aadhaar: optional to save, but if entered it must be a real 12-digit Aadhaar
-      // (and it is mandatory for the "Verified" status).
+    }
+
+    if (step === 4) {
+      // Aadhaar optional aahe, pan dilela asel tar kharach 12 digit Aadhaar pahije
       if (formData.aadhaarNumber.trim()) {
         const aadhaarError = getAadhaarError(formData.aadhaarNumber);
         if (aadhaarError) newErrors.aadhaarNumber = aadhaarError;
       }
       if (formData.policeVerification === "Verified" && !isProfileComplete) {
-        newErrors.policeVerification =
-          "Complete all tenant information before marking as Verified.";
+        newErrors.policeVerification = "Complete all tenant information before marking as Verified.";
       }
     }
 
@@ -707,14 +687,11 @@ export default function TenantsPage() {
       setFormError("Please fix the highlighted errors before proceeding.");
       return false;
     }
-
     return true;
   };
 
   const handleNextStep = () => {
-    if (validateStep(currentStep)) {
-      setCurrentStep((prev) => Math.min(prev + 1, 4));
-    }
+    if (validateStep(currentStep)) setCurrentStep((prev) => Math.min(prev + 1, 4));
   };
 
   const handlePrevStep = () => {
@@ -723,17 +700,87 @@ export default function TenantsPage() {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   };
 
-  // Submit & Save Tenant
-  const handleSubmitForm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateStep(1) || !validateStep(2) || !validateStep(3) || !validateStep(4)) {
-      return;
+  // Stepper box var click: maage jaayla free, pudhe jaayla validation
+  const handleStepClick = (stepNum: number) => {
+    if (stepNum < currentStep) setCurrentStep(stepNum);
+    else if (stepNum > currentStep) handleNextStep();
+  };
+
+  // ---------------------------------------------------------------------------
+  // 5G. SAVE TENANT (create / update)
+  // ---------------------------------------------------------------------------
+
+  // Tenant update karto. Error asel tar message deto, nahi tar "".
+  const updateTenant = async (id: string, payload: TenantPayload): Promise<string> => {
+    const oldTenant = tenants.find((t) => t._id === id) ?? null;
+
+    // Aadhi tenant la nivadlela unit dya. Dusryane ghetla asel tar ithech thambava.
+    const unitError = await applyUnitChange(oldTenant, payload, id);
+    if (unitError) return unitError;
+
+    try {
+      await api.put(`/tenants/${id}`, payload);
+    } catch {
+      // Server band asel tar fakta local madhe save hoil
     }
+
+    const updatedList = tenants.map((t) => (t._id === id ? { ...t, ...payload } : t));
+    setTenants(updatedList);
+    saveToLocal(updatedList);
+
+    // Property badalli asel tar junya property madhun -1, navin madhe +1
+    if (oldTenant && oldTenant.propertyName !== payload.propertyName) {
+      changeOccupied(oldTenant.propertyName, -1);
+      changeOccupied(payload.propertyName, +1);
+    }
+    return "";
+  };
+
+  // Navin tenant banavto. Error asel tar message deto, nahi tar "".
+  const createTenant = async (payload: TenantPayload): Promise<string> => {
+    let newId = `t-${Date.now()}`; // server band asel tar temporary id
+
+    try {
+      const response = await api.post<Tenant | { data: Tenant }>("/tenants", payload);
+      const created =
+        response && "data" in response && response.data ? response.data : (response as Tenant);
+
+      if (created?._id) {
+        newId = created._id;
+
+        // Navin tenant la unit dya. Fail zale tar tenant parat delete kara.
+        const unitError = await applyUnitChange(null, payload, newId);
+        if (unitError) {
+          try {
+            await api.delete(`/tenants/${newId}`);
+          } catch {
+            // ignore
+          }
+          return unitError;
+        }
+      }
+    } catch {
+      // Server band asel tar fakta local madhe save hoil
+    }
+
+    const updatedList = [{ _id: newId, ...payload }, ...tenants];
+    setTenants(updatedList);
+    saveToLocal(updatedList);
+    changeOccupied(payload.propertyName, +1);
+    return "";
+  };
+
+  const handleSubmitForm = async (e: React.SyntheticEvent) => {
+    e.preventDefault();
+
+    // Sarve 4 steps tapasa
+    const allValid = [1, 2, 3, 4].every((step) => validateStep(step));
+    if (!allValid) return;
 
     setSaving(true);
     setFormError("");
 
-    const payload = {
+    const payload: TenantPayload = {
       name: formData.name.trim(),
       email: formData.email.trim(),
       phone: formData.phone.trim(),
@@ -752,151 +799,13 @@ export default function TenantsPage() {
     };
 
     try {
-      if (editingId) {
-        // Find old tenant to see if property or status changed
-        const oldTenant = tenants.find((t) => t._id === editingId);
+      const errorMessage = editingId
+        ? await updateTenant(editingId, payload)
+        : await createTenant(payload);
 
-        // Give the tenant the chosen unit first. If somebody else took it, stop here.
-        const unitError = await applyUnitChange(oldTenant ?? null, payload, editingId);
-        if (unitError) {
-          setFormError(unitError);
-          return;
-        }
-
-        // UPDATE (PUT)
-        await api.put(`/tenants/${editingId}`, payload);
-        const updatedList = tenants.map((t) =>
-          t._id === editingId ? { ...t, ...payload } : t,
-        );
-        setTenants(updatedList);
-        saveToLocal(updatedList);
-
-        // Update properties local occupancy counts
-        setProperties((prev) =>
-          prev.map((prop) => {
-            let occupiedChange = 0;
-            if (oldTenant) {
-              if (oldTenant.propertyName === prop.name && payload.propertyName !== prop.name) {
-                occupiedChange -= 1;
-              } else if (oldTenant.propertyName !== prop.name && payload.propertyName === prop.name) {
-                occupiedChange += 1;
-              }
-            }
-            if (occupiedChange === 0) return prop;
-            const newOccupied = Math.max(0, Math.min(prop.totalUnits, prop.occupied + occupiedChange));
-            const newVacant = prop.totalUnits - newOccupied;
-            return {
-              ...prop,
-              occupied: newOccupied,
-              vacant: newVacant,
-              isAvailable: newVacant > 0,
-            };
-          }),
-        );
-      } else {
-        // CREATE (POST)
-        const response = await api.post<Tenant | { data: Tenant }>("/tenants", payload);
-        const created =
-          response && "data" in response && response.data
-            ? response.data
-            : (response as Tenant);
-
-        // Give the new tenant the chosen unit. If it fails, remove the tenant again.
-        if (created?._id) {
-          const unitError = await applyUnitChange(null, payload, created._id);
-          if (unitError) {
-            try {
-              await api.delete(`/tenants/${created._id}`);
-            } catch {
-              // ignore
-            }
-            setFormError(unitError);
-            return;
-          }
-        }
-
-        const newRecord: Tenant = {
-          _id: created?._id || `t-${Date.now()}`,
-          ...payload,
-        };
-        const updatedList = [newRecord, ...tenants];
-        setTenants(updatedList);
-        saveToLocal(updatedList);
-
-        // Increment occupied count (+1) for selected property
-        setProperties((prev) =>
-          prev.map((prop) => {
-            if (prop.name === payload.propertyName) {
-              const newOccupied = Math.min(prop.totalUnits, prop.occupied + 1);
-              const newVacant = Math.max(0, prop.totalUnits - newOccupied);
-              return {
-                ...prop,
-                occupied: newOccupied,
-                vacant: newVacant,
-                isAvailable: newVacant > 0,
-              };
-            }
-            return prop;
-          }),
-        );
-      }
-
-      setShowStepForm(false);
-    } catch {
-      // Backend offline fallback - save locally and still update properties!
-      if (editingId) {
-        const oldTenant = tenants.find((t) => t._id === editingId);
-        const updatedList = tenants.map((t) =>
-          t._id === editingId ? { ...t, ...payload } : t,
-        );
-        setTenants(updatedList);
-        saveToLocal(updatedList);
-
-        setProperties((prev) =>
-          prev.map((prop) => {
-            let occupiedChange = 0;
-            if (oldTenant) {
-              if (oldTenant.propertyName === prop.name && payload.propertyName !== prop.name) {
-                occupiedChange -= 1;
-              } else if (oldTenant.propertyName !== prop.name && payload.propertyName === prop.name) {
-                occupiedChange += 1;
-              }
-            }
-            if (occupiedChange === 0) return prop;
-            const newOccupied = Math.max(0, Math.min(prop.totalUnits, prop.occupied + occupiedChange));
-            const newVacant = prop.totalUnits - newOccupied;
-            return {
-              ...prop,
-              occupied: newOccupied,
-              vacant: newVacant,
-              isAvailable: newVacant > 0,
-            };
-          }),
-        );
-      } else {
-        const newRecord: Tenant = {
-          _id: `t-${Date.now()}`,
-          ...payload,
-        };
-        const updatedList = [newRecord, ...tenants];
-        setTenants(updatedList);
-        saveToLocal(updatedList);
-
-        setProperties((prev) =>
-          prev.map((prop) => {
-            if (prop.name === payload.propertyName) {
-              const newOccupied = Math.min(prop.totalUnits, prop.occupied + 1);
-              const newVacant = Math.max(0, prop.totalUnits - newOccupied);
-              return {
-                ...prop,
-                occupied: newOccupied,
-                vacant: newVacant,
-                isAvailable: newVacant > 0,
-              };
-            }
-            return prop;
-          }),
-        );
+      if (errorMessage) {
+        setFormError(errorMessage); // form open thev, user dusra unit nivdel
+        return;
       }
       setShowStepForm(false);
     } finally {
@@ -904,7 +813,10 @@ export default function TenantsPage() {
     }
   };
 
-  // Delete Tenant
+  // ---------------------------------------------------------------------------
+  // 5H. DELETE TENANT
+  // ---------------------------------------------------------------------------
+
   const handleDeleteTenant = async (id: string, name: string) => {
     if (!confirm(`Are you sure you want to remove tenant "${name}"?`)) return;
     const target = tenants.find((t) => t._id === id);
@@ -912,19 +824,20 @@ export default function TenantsPage() {
     try {
       await api.delete(`/tenants/${id}`);
     } catch {
-      // Ignore backend error
+      // Server band asel tar local madhun tari kadha
     }
 
-    // Free the unit again
+    // Tenant cha unit parat vacant kara
     if (target) {
       const propertyId = findPropertyId(target.propertyName);
       if (target.status === "active" && isRealId(propertyId)) {
         try {
-          await api.post(`/properties/${propertyId}/units/${encodeURIComponent(target.unit)}/release`, {
-            tenantId: id,
-          });
+          await api.post(
+            `/properties/${propertyId}/units/${encodeURIComponent(target.unit)}/release`,
+            { tenantId: id },
+          );
         } catch {
-          // already free or backend offline
+          // already mokla aahe kiva server band aahe
         }
       }
     }
@@ -933,27 +846,13 @@ export default function TenantsPage() {
     setTenants(updatedList);
     saveToLocal(updatedList);
 
-    // Decrement occupied count (-1) for property
-    if (target && target.propertyName) {
-      setProperties((prev) =>
-        prev.map((prop) => {
-          if (prop.name === target.propertyName) {
-            const newOccupied = Math.max(0, prop.occupied - 1);
-            const newVacant = prop.totalUnits - newOccupied;
-            return {
-              ...prop,
-              occupied: newOccupied,
-              vacant: newVacant,
-              isAvailable: newVacant > 0,
-            };
-          }
-          return prop;
-        }),
-      );
-    }
+    if (target?.propertyName) changeOccupied(target.propertyName, -1);
   };
 
-  // Filtered List
+  // ---------------------------------------------------------------------------
+  // 5I. SEARCH + FILTER + PAGINATION
+  // ---------------------------------------------------------------------------
+
   const filteredTenants = useMemo(() => {
     const q = search.trim().toLowerCase();
     return tenants.filter((t) => {
@@ -969,13 +868,33 @@ export default function TenantsPage() {
     });
   }, [tenants, search, statusFilter]);
 
+  const totalPages = Math.ceil(filteredTenants.length / itemsPerPage);
+  const safePage = totalPages > 0 ? Math.min(currentPage, totalPages) : 1;
+  const startIndex = (safePage - 1) * itemsPerPage;
+  const paginatedTenants = filteredTenants.slice(startIndex, startIndex + itemsPerPage);
+
   const activeCount = tenants.filter((t) => t.status === "active").length;
 
+  // ---------------------------------------------------------------------------
+  // 5J. LOADING SCREEN
+  // ---------------------------------------------------------------------------
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[400px] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+        <p className="text-sm font-bold text-slate-600">Loading tenants...</p>
+      </div>
+    );
+  }
+
+  // ===========================================================================
+  // 6. UI
+  // ===========================================================================
+
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-8 font-sans">
-      {/* -------------------------------------------------------------------------
-          HEADER
-      ------------------------------------------------------------------------- */}
+    <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 font-sans sm:px-6 lg:px-8">
+      {/* ------------------------------ HEADER ------------------------------ */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">
@@ -983,7 +902,7 @@ export default function TenantsPage() {
           </h1>
           <p className="mt-1.5 text-base font-semibold text-slate-500">
             {tenants.length} Total Registered Tenants ·{" "}
-            <span className="text-emerald-600 font-bold">{activeCount} Active Leases</span>
+            <span className="font-bold text-emerald-600">{activeCount} Active Leases</span>
           </p>
         </div>
 
@@ -995,16 +914,14 @@ export default function TenantsPage() {
             disabled={refreshing}
             className="h-11 gap-2 border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
-            <RefreshCw
-              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-            />
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             {refreshing ? "Refreshing..." : "Refresh"}
           </Button>
 
           {!showStepForm && (
             <Button
-              onClick={handleOpenCreateForm}
-              className="h-11 px-5 text-sm font-bold bg-indigo-600 text-white shadow-md hover:bg-indigo-700 gap-2"
+              onClick={() => openForm(null)}
+              className="h-11 gap-2 bg-indigo-600 px-5 text-sm font-bold text-white shadow-md hover:bg-indigo-700"
             >
               <Plus className="h-5 w-5" /> Add New Tenant
             </Button>
@@ -1012,15 +929,13 @@ export default function TenantsPage() {
         </div>
       </div>
 
-      {/* -------------------------------------------------------------------------
-          STEP-BY-STEP FORM (In-Page, 100% English, Property Checkboxes)
-      ------------------------------------------------------------------------- */}
+      {/* ------------------------- 4-STEP FORM (page madhe) ------------------------- */}
       {showStepForm && (
         <div className="rounded-3xl border-2 border-indigo-500/30 bg-white p-6 shadow-xl transition-all sm:p-10">
-          {/* Header */}
+          {/* Form header */}
           <div className="flex items-center justify-between border-b border-slate-100 pb-6">
             <div>
-              <span className="inline-block rounded-lg bg-indigo-50 px-3 py-1 text-xs font-black text-indigo-700 uppercase tracking-wider">
+              <span className="inline-block rounded-lg bg-indigo-50 px-3 py-1 text-xs font-black uppercase tracking-wider text-indigo-700">
                 {editingId ? "Update Tenant Information" : "New Tenant Registration"}
               </span>
               <h2 className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">
@@ -1032,33 +947,21 @@ export default function TenantsPage() {
               variant="outline"
               size="sm"
               onClick={() => setShowStepForm(false)}
-              className="text-slate-500 hover:text-slate-800 gap-1.5 text-sm font-semibold"
+              className="gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800"
             >
               <X className="h-4 w-4" /> Cancel & Close
             </Button>
           </div>
 
-          {/* Stepper Wizard Indicator */}
+          {/* Stepper (1 2 3 4) */}
           <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              { num: 1, title: "1. Personal Info", desc: "Full name & contact" },
-              { num: 2, title: "2. Available Property", desc: "Select vacant property" },
-              { num: 3, title: "3. Rent & Duration", desc: "Monthly rent & term" },
-              { num: 4, title: "4. Verification & KYC", desc: "Aadhaar & police status" },
-            ].map((step) => {
+            {STEPS.map((step) => {
               const isCurrent = currentStep === step.num;
               const isDone = currentStep > step.num;
               return (
                 <div
                   key={step.num}
-                  onClick={() => {
-                    // Only allow clicking back or current
-                    if (step.num < currentStep) {
-                      setCurrentStep(step.num);
-                    } else if (step.num > currentStep) {
-                      handleNextStep();
-                    }
-                  }}
+                  onClick={() => handleStepClick(step.num)}
                   className={`cursor-pointer rounded-2xl border-2 p-4 transition-all ${isCurrent
                     ? "border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-600/20"
                     : isDone
@@ -1077,19 +980,15 @@ export default function TenantsPage() {
                     >
                       {isDone ? "✓" : step.num}
                     </span>
-                    <p className="truncate text-sm font-extrabold text-slate-900">
-                      {step.title}
-                    </p>
+                    <p className="truncate text-sm font-extrabold text-slate-900">{step.title}</p>
                   </div>
-                  <p className="mt-2 text-xs font-medium text-slate-500">
-                    {step.desc}
-                  </p>
+                  <p className="mt-2 text-xs font-medium text-slate-500">{step.desc}</p>
                 </div>
               );
             })}
           </div>
 
-          {/* General Form Error Alert */}
+          {/* Common error box */}
           {formError && (
             <div className="mt-6 flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-700">
               <AlertCircle className="h-5 w-5 shrink-0" />
@@ -1097,178 +996,124 @@ export default function TenantsPage() {
             </div>
           )}
 
-          {/* -------------------------------------------------------------
-              STEP 1: Personal Details
-          ------------------------------------------------------------- */}
+          {/* ---------------- STEP 1: Personal Info ---------------- */}
           {currentStep === 1 && (
             <div className="mt-8 space-y-6">
-              <div className="border-b border-slate-100 pb-3">
-                <h3 className="text-lg font-bold text-slate-900">
-                  Step 1: Tenant Contact & Personal Information
-                </h3>
-                <p className="text-sm text-slate-500">
-                  Enter the tenant's primary contact and emergency details.
-                </p>
-              </div>
+              <StepHeading
+                title="Step 1: Tenant Contact & Personal Information"
+                subtitle="Enter the tenant's primary contact and emergency details."
+              />
 
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Full Name <span className="text-rose-500">*</span>
-                  </label>
+                <Field label="Full Name" required error={errors.name}>
                   <input
                     type="text"
-                    required
-                    placeholder="e.g. Prathmesh Chikane"
+                    placeholder="e.g. Rahul Patil"
                     value={formData.name}
-                    onChange={(e) => {
-                      setFormData({ ...formData, name: e.target.value });
-                      if (errors.name) setErrors({ ...errors, name: "" });
-                    }}
-                    className={`mt-2 h-12 w-full rounded-xl border px-4 text-base font-medium text-slate-900 outline-none transition ${errors.name
-                      ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
-                      : "border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
-                      }`}
+                    onChange={(e) => setField("name", e.target.value)}
+                    className={inputClass(!!errors.name)}
                   />
-                  {errors.name && (
-                    <p className="mt-1 text-xs font-bold text-rose-600">{errors.name}</p>
-                  )}
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Phone / Mobile Number <span className="text-rose-500">*</span>
-                  </label>
+                <Field label="Phone / Mobile Number" required error={errors.phone}>
                   <input
                     type="text"
-                    required
-                    placeholder="e.g. 9552462050"
+                    placeholder="e.g. 9876543210"
                     value={formData.phone}
-                    onChange={(e) => {
-                      setFormData({ ...formData, phone: e.target.value });
-                      if (errors.phone) setErrors({ ...errors, phone: "" });
-                    }}
-                    className={`mt-2 h-12 w-full rounded-xl border px-4 text-base font-medium text-slate-900 outline-none transition ${errors.phone
-                      ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
-                      : "border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
-                      }`}
+                    onChange={(e) => setField("phone", e.target.value)}
+                    className={inputClass(!!errors.phone)}
                   />
-                  {errors.phone && (
-                    <p className="mt-1 text-xs font-bold text-rose-600">{errors.phone}</p>
-                  )}
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Email Address (Optional)
-                  </label>
+                <Field label="Email Address (Optional)" error={errors.email}>
                   <input
                     type="email"
-                    placeholder="e.g. prathmesh@gmail.com"
+                    placeholder="e.g. name@gmail.com"
                     value={formData.email}
-                    onChange={(e) => {
-                      setFormData({ ...formData, email: e.target.value });
-                      if (errors.email) setErrors({ ...errors, email: "" });
-                    }}
-                    className={`mt-2 h-12 w-full rounded-xl border px-4 text-base font-medium text-slate-900 outline-none transition ${errors.email
-                      ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
-                      : "border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
-                      }`}
+                    onChange={(e) => setField("email", e.target.value)}
+                    className={inputClass(!!errors.email)}
                   />
-                  {errors.email && (
-                    <p className="mt-1 text-xs font-bold text-rose-600">{errors.email}</p>
-                  )}
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Emergency Contact Person & Phone
-                  </label>
+                <Field label="Emergency Contact Person & Phone">
                   <input
                     type="text"
-                    placeholder="e.g. Rajesh (Father): +91 98220 11223"
+                    placeholder="e.g. Name (Relation): +91 XXXXX XXXXX"
                     value={formData.emergencyContact}
-                    onChange={(e) =>
-                      setFormData({ ...formData, emergencyContact: e.target.value })
-                    }
-                    className="mt-2 h-12 w-full rounded-xl border border-slate-300 px-4 text-base font-medium text-slate-900 outline-none transition focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
+                    onChange={(e) => setField("emergencyContact", e.target.value)}
+                    className={inputClass(false)}
                   />
-                </div>
+                </Field>
               </div>
             </div>
           )}
 
-          {/* -------------------------------------------------------------
-              STEP 2: Available Property Checkbox Selection & Flat Details
-          ------------------------------------------------------------- */}
+          {/* ---------------- STEP 2: Property + Unit ---------------- */}
           {currentStep === 2 && (
             <div className="mt-8 space-y-6">
-              <div className="border-b border-slate-100 pb-3">
-                <h3 className="text-lg font-bold text-slate-900">
-                  Step 2: Select an Available Property & Flat
-                </h3>
-                <p className="text-sm text-slate-500">
-                  Only properties with vacant units are eligible for new tenant allotment.
-                </p>
-              </div>
+              <StepHeading
+                title="Step 2: Select an Available Property & Flat"
+                subtitle="Only properties with vacant units are eligible for new tenant allotment."
+              />
 
-              {/* Property Checkbox / Card Selector */}
+              {/* Property cards */}
               <div>
-                <label className="block text-sm font-bold text-slate-800 mb-2">
+                <label className="mb-2 block text-sm font-bold text-slate-800">
                   Choose Available Building / Project <span className="text-rose-500">*</span>
                 </label>
                 {errors.propertyName && (
-                  <p className="mb-3 text-xs font-bold text-rose-600">
-                    {errors.propertyName}
+                  <p className="mb-3 text-xs font-bold text-rose-600">{errors.propertyName}</p>
+                )}
+
+                {properties.length === 0 && (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-700">
+                    No properties found. Please add a property from the Properties page first.
                   </p>
                 )}
 
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                   {properties.map((prop) => {
                     const isSelected = formData.propertyName === prop.name;
-                    const isAvailable = prop.isAvailable;
+                    const canSelect = prop.isAvailable || !!editingId;
 
                     return (
                       <div
                         key={prop.id}
                         onClick={() => {
-                          if (isAvailable || editingId) {
-                            const changed = prop.name !== formData.propertyName;
-                            setFormData({
-                              ...formData,
-                              propertyName: prop.name,
-                              monthlyRent: String(prop.suggestedRent || formData.monthlyRent),
-                              // a different property means a different list of units
-                              unit: changed ? "" : formData.unit,
-                              wing: changed ? "" : formData.wing,
-                            });
-                            if (errors.propertyName) {
-                              setErrors({ ...errors, propertyName: "" });
-                            }
-                          }
+                          if (!canSelect) return;
+                          const changed = prop.name !== formData.propertyName;
+                          setFormData((prev) => ({
+                            ...prev,
+                            propertyName: prop.name,
+                            monthlyRent: String(prop.suggestedRent || prev.monthlyRent),
+                            // property badalli tar unit list pan badalte, mhanun unit reset
+                            unit: changed ? "" : prev.unit,
+                            wing: changed ? "" : prev.wing,
+                          }));
+                          if (errors.propertyName) setErrors((prev) => ({ ...prev, propertyName: "" }));
                         }}
-                        className={`relative flex flex-col justify-between rounded-2xl border-2 p-4 transition-all ${!isAvailable && !editingId
+                        className={`relative flex flex-col justify-between rounded-2xl border-2 p-4 transition-all ${!canSelect
                           ? "cursor-not-allowed border-slate-200 bg-slate-100/70 opacity-60"
                           : isSelected
                             ? "cursor-pointer border-indigo-600 bg-indigo-50/60 shadow-md ring-2 ring-indigo-600/20"
                             : "cursor-pointer border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs"
                           }`}
                       >
-                        {/* Checkbox Icon Top-Right */}
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="font-extrabold text-base text-slate-900 truncate">
-                              {prop.name}
-                            </p>
-                            <p className="mt-0.5 text-xs font-medium text-slate-500 truncate flex items-center gap-1">
-                              <MapPin className="h-3 w-3" /> {prop.location}
-                            </p>
+                            <p className="truncate text-base font-extrabold text-slate-900">{prop.name}</p>
+                            {prop.location && (
+                              <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-medium text-slate-500">
+                                <MapPin className="h-3 w-3" /> {prop.location}
+                              </p>
+                            )}
                           </div>
 
+                          {/* Checkbox */}
                           <div
                             className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition ${isSelected
                               ? "border-indigo-600 bg-indigo-600 text-white"
-                              : !isAvailable
+                              : !prop.isAvailable
                                 ? "border-slate-300 bg-slate-200"
                                 : "border-slate-300 bg-white"
                               }`}
@@ -1277,22 +1122,19 @@ export default function TenantsPage() {
                           </div>
                         </div>
 
-                        {/* Availability Pill */}
                         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
                           <span
-                            className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold ${isAvailable
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-rose-50 text-rose-700"
+                            className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold ${prop.isAvailable ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
                               }`}
                           >
-                            {isAvailable
-                              ? `${prop.vacant} Units Available`
-                              : "Fully Occupied (No Vacancy)"}
+                            {prop.isAvailable ? `${prop.vacant} Units Available` : "Fully Occupied (No Vacancy)"}
                           </span>
 
-                          <span className="text-xs font-bold text-slate-700">
-                            ₹{prop.suggestedRent.toLocaleString("en-IN")}/mo
-                          </span>
+                          {prop.suggestedRent > 0 && (
+                            <span className="text-xs font-bold text-slate-700">
+                              ₹{prop.suggestedRent.toLocaleString("en-IN")}/mo
+                            </span>
+                          )}
                         </div>
                       </div>
                     );
@@ -1300,33 +1142,27 @@ export default function TenantsPage() {
                 </div>
               </div>
 
-              {/* Flat & Wing Inputs */}
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 pt-2">
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Flat / Unit Number <span className="text-rose-500">*</span>
-                  </label>
-
+              {/* Flat + Wing */}
+              <div className="grid grid-cols-1 gap-6 pt-2 sm:grid-cols-2">
+                <Field label="Flat / Unit Number" required error={errors.unit}>
                   {unitsLoading ? (
                     <div className="mt-2 flex h-12 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-500">
                       <Loader2 className="h-4 w-4 animate-spin" /> Loading units...
                     </div>
                   ) : hasRealUnits ? (
+                    // Backend madhe units astil tar dropdown
                     <select
                       value={formData.unit}
                       onChange={(e) => {
                         const picked = unitOptions.find((u) => u.unitNumber === e.target.value);
-                        setFormData({
-                          ...formData,
+                        setFormData((prev) => ({
+                          ...prev,
                           unit: e.target.value,
                           wing: picked ? picked.wing : "",
-                        });
-                        if (errors.unit) setErrors({ ...errors, unit: "" });
+                        }));
+                        if (errors.unit) setErrors((prev) => ({ ...prev, unit: "" }));
                       }}
-                      className={`mt-2 h-12 w-full rounded-xl border bg-white px-4 text-base font-medium text-slate-900 outline-none transition ${errors.unit
-                        ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
-                        : "border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
-                        }`}
+                      className={inputClass(!!errors.unit)}
                     >
                       <option value="">Select a vacant unit</option>
                       {selectableUnits.map((u) => (
@@ -1337,19 +1173,13 @@ export default function TenantsPage() {
                       ))}
                     </select>
                   ) : (
+                    // Units nasatil tar user swatah type karto
                     <input
                       type="text"
-                      required
-                      placeholder="e.g. Flat 302 or Villa 04"
+                      placeholder="e.g. Flat 302"
                       value={formData.unit}
-                      onChange={(e) => {
-                        setFormData({ ...formData, unit: e.target.value });
-                        if (errors.unit) setErrors({ ...errors, unit: "" });
-                      }}
-                      className={`mt-2 h-12 w-full rounded-xl border px-4 text-base font-medium text-slate-900 outline-none transition ${errors.unit
-                        ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
-                        : "border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
-                        }`}
+                      onChange={(e) => setField("unit", e.target.value)}
+                      className={inputClass(!!errors.unit)}
                     />
                   )}
 
@@ -1369,152 +1199,85 @@ export default function TenantsPage() {
                       Properties page.
                     </p>
                   )}
-                  {errors.unit && (
-                    <p className="mt-1 text-xs font-bold text-rose-600">{errors.unit}</p>
-                  )}
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Wing / Tower / Block {hasRealUnits ? "(Automatic)" : "(Optional)"}
-                  </label>
+                <Field label={`Wing / Tower / Block ${hasRealUnits ? "(Automatic)" : "(Optional)"}`}>
                   <input
                     type="text"
-                    placeholder={hasRealUnits ? "Filled when you select a unit" : "e.g. Wing A or Tower 1"}
+                    placeholder={hasRealUnits ? "Filled when you select a unit" : "e.g. Wing A"}
                     value={formData.wing}
                     disabled={hasRealUnits}
-                    onChange={(e) => setFormData({ ...formData, wing: e.target.value })}
-                    className="mt-2 h-12 w-full rounded-xl border border-slate-300 px-4 text-base font-medium text-slate-900 outline-none transition focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 disabled:bg-slate-100 disabled:text-slate-500"
+                    onChange={(e) => setField("wing", e.target.value)}
+                    className={`${inputClass(false)} disabled:bg-slate-100 disabled:text-slate-500`}
                   />
-                </div>
+                </Field>
               </div>
             </div>
           )}
 
-          {/* -------------------------------------------------------------
-              STEP 3: Rent & Lease Term
-          ------------------------------------------------------------- */}
+          {/* ---------------- STEP 3: Rent & Dates ---------------- */}
           {currentStep === 3 && (
             <div className="mt-8 space-y-6">
-              <div className="border-b border-slate-100 pb-3">
-                <h3 className="text-lg font-bold text-slate-900">
-                  Step 3: Agreed Rent & Agreement Duration
-                </h3>
-                <p className="text-sm text-slate-500">
-                  Specify the monthly rental amount, security deposit, and tenancy dates.
-                </p>
-              </div>
+              <StepHeading
+                title="Step 3: Agreed Rent & Agreement Duration"
+                subtitle="Specify the monthly rental amount, security deposit, and tenancy dates."
+              />
 
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Monthly Rent (₹) <span className="text-rose-500">*</span>
-                  </label>
+                <Field label="Monthly Rent (₹)" required error={errors.monthlyRent}>
                   <input
                     type="number"
-                    required
                     placeholder="e.g. 35000"
                     value={formData.monthlyRent}
-                    onChange={(e) => {
-                      setFormData({ ...formData, monthlyRent: e.target.value });
-                      if (errors.monthlyRent) setErrors({ ...errors, monthlyRent: "" });
-                    }}
-                    className={`mt-2 h-12 w-full rounded-xl border px-4 text-base font-medium text-slate-900 outline-none transition ${errors.monthlyRent
-                      ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
-                      : "border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
-                      }`}
+                    onChange={(e) => setField("monthlyRent", e.target.value)}
+                    className={inputClass(!!errors.monthlyRent)}
                   />
-                  {errors.monthlyRent && (
-                    <p className="mt-1 text-xs font-bold text-rose-600">
-                      {errors.monthlyRent}
-                    </p>
-                  )}
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Security Deposit Amount (₹)
-                  </label>
+                <Field label="Security Deposit Amount (₹)" error={errors.securityDeposit}>
                   <input
                     type="number"
                     placeholder="e.g. 100000"
                     value={formData.securityDeposit}
-                    onChange={(e) => {
-                      setFormData({ ...formData, securityDeposit: e.target.value });
-                      if (errors.securityDeposit) setErrors({ ...errors, securityDeposit: "" });
-                    }}
-                    className={`mt-2 h-12 w-full rounded-xl border px-4 text-base font-medium text-slate-900 outline-none transition ${errors.securityDeposit
-                      ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
-                      : "border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
-                      }`}
+                    onChange={(e) => setField("securityDeposit", e.target.value)}
+                    className={inputClass(!!errors.securityDeposit)}
                   />
-                  {errors.securityDeposit && (
-                    <p className="mt-1 text-xs font-bold text-rose-600">
-                      {errors.securityDeposit}
-                    </p>
-                  )}
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Move-in Date
-                  </label>
+                <Field label="Move-in Date">
                   <input
                     type="date"
                     value={formData.moveInDate}
                     onChange={(e) => {
-                      setFormData({ ...formData, moveInDate: e.target.value });
-                      if (errors.leaseEndDate) setErrors({ ...errors, leaseEndDate: "" });
+                      setField("moveInDate", e.target.value);
+                      if (errors.leaseEndDate) setErrors((prev) => ({ ...prev, leaseEndDate: "" }));
                     }}
-                    className="mt-2 h-12 w-full rounded-xl border border-slate-300 px-4 text-base font-medium text-slate-900 outline-none transition focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
+                    className={inputClass(false)}
                   />
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Lease Expiry Date
-                  </label>
+                <Field label="Lease Expiry Date" error={errors.leaseEndDate}>
                   <input
                     type="date"
                     value={formData.leaseEndDate}
-                    onChange={(e) => {
-                      setFormData({ ...formData, leaseEndDate: e.target.value });
-                      if (errors.leaseEndDate) setErrors({ ...errors, leaseEndDate: "" });
-                    }}
-                    className={`mt-2 h-12 w-full rounded-xl border px-4 text-base font-medium text-slate-900 outline-none transition ${errors.leaseEndDate
-                      ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
-                      : "border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
-                      }`}
+                    onChange={(e) => setField("leaseEndDate", e.target.value)}
+                    className={inputClass(!!errors.leaseEndDate)}
                   />
-                  {errors.leaseEndDate && (
-                    <p className="mt-1 text-xs font-bold text-rose-600">
-                      {errors.leaseEndDate}
-                    </p>
-                  )}
-                </div>
+                </Field>
               </div>
             </div>
           )}
 
-          {/* -------------------------------------------------------------
-              STEP 4: Verification, KYC & Notes
-          ------------------------------------------------------------- */}
+          {/* ---------------- STEP 4: KYC & Notes ---------------- */}
           {currentStep === 4 && (
             <div className="mt-8 space-y-6">
-              <div className="border-b border-slate-100 pb-3">
-                <h3 className="text-lg font-bold text-slate-900">
-                  Step 4: Identity Verification & Profile Status
-                </h3>
-                <p className="text-sm text-slate-500">
-                  Record Aadhaar verification and active lease status.
-                </p>
-              </div>
+              <StepHeading
+                title="Step 4: Identity Verification & Profile Status"
+                subtitle="Record Aadhaar verification and active lease status."
+              />
 
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Aadhaar Number (12 digits)
-                  </label>
+                <Field label="Aadhaar Number (12 digits)" error={errors.aadhaarNumber}>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -1522,33 +1285,20 @@ export default function TenantsPage() {
                     maxLength={14}
                     placeholder="e.g. 2345 6789 0124"
                     value={formData.aadhaarNumber}
-                    onChange={(e) => {
-                      setFormData({ ...formData, aadhaarNumber: formatAadhaar(e.target.value) });
-                      if (errors.aadhaarNumber) setErrors({ ...errors, aadhaarNumber: "" });
-                    }}
-                    className={`mt-2 h-12 w-full rounded-xl border px-4 text-base font-medium text-slate-900 outline-none transition ${errors.aadhaarNumber
-                      ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
-                      : "border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
-                      }`}
+                    onChange={(e) => setField("aadhaarNumber", formatAadhaar(e.target.value))}
+                    className={inputClass(!!errors.aadhaarNumber)}
                   />
-                  {errors.aadhaarNumber && (
-                    <p className="mt-1 text-xs font-bold text-rose-600">
-                      {errors.aadhaarNumber}
-                    </p>
-                  )}
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Police Verification
-                  </label>
+                <Field label="Police Verification" error={errors.policeVerification}>
                   <select
-                    value={formData.policeVerification}
-                    onChange={(e) => {
-                      setFormData({ ...formData, policeVerification: e.target.value });
-                      if (errors.policeVerification) setErrors({ ...errors, policeVerification: "" });
-                    }}
-                    className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base font-medium text-slate-900 outline-none transition focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
+                    value={
+                      !isProfileComplete && formData.policeVerification === "Verified"
+                        ? "Pending"
+                        : formData.policeVerification
+                    }
+                    onChange={(e) => setField("policeVerification", e.target.value)}
+                    className={inputClass(false)}
                   >
                     <option value="Verified" disabled={!isProfileComplete}>
                       {isProfileComplete ? "Verified" : "Verified (locked - complete all info)"}
@@ -1556,101 +1306,78 @@ export default function TenantsPage() {
                     <option value="Pending">Pending</option>
                     <option value="In Progress">In Progress</option>
                   </select>
-                  {errors.policeVerification && (
-                    <p className="mt-1 text-xs font-bold text-rose-600">
-                      {errors.policeVerification}
-                    </p>
-                  )}
+
                   {isProfileComplete ? (
                     <p className="mt-1 text-xs font-bold text-emerald-600">
                       All information is complete. You can mark this tenant as Verified.
                     </p>
                   ) : (
                     <p className="mt-1 text-xs font-semibold text-amber-600">
-                      Fill these to unlock "Verified": {missingFields.join(", ")}.
+                      Fill these to unlock &quot;Verified&quot;: {missingFields.join(", ")}.
                     </p>
                   )}
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-sm font-bold text-slate-800">
-                    Tenancy Status
-                  </label>
+                <Field label="Tenancy Status">
                   <select
                     value={formData.status}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        status: e.target.value as "active" | "inactive",
-                      })
-                    }
-                    className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base font-medium text-slate-900 outline-none transition focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
+                    onChange={(e) => setField("status", e.target.value as "active" | "inactive")}
+                    className={inputClass(false)}
                   >
                     <option value="active">Active (Currently Living)</option>
                     <option value="inactive">Inactive (Vacated)</option>
                   </select>
-                </div>
+                </Field>
 
-                <div className="sm:col-span-3">
-                  <label className="block text-sm font-bold text-slate-800">
-                    Important Tenant Notes
-                  </label>
+                <Field label="Important Tenant Notes" className="sm:col-span-3">
                   <textarea
                     rows={3}
                     placeholder="e.g. Workplace, vehicle parking slot, or specific terms..."
                     value={formData.notes}
-                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                    onChange={(e) => setField("notes", e.target.value)}
                     className="mt-2 w-full rounded-xl border border-slate-300 p-4 text-base font-medium text-slate-900 outline-none transition focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20"
                   />
-                </div>
+                </Field>
               </div>
             </div>
           )}
 
-          {/* Stepper Footer Action Buttons */}
+          {/* Form buttons: Previous / Next / Save */}
           <div className="mt-10 flex items-center justify-between border-t border-slate-100 pt-6">
             <Button
               type="button"
               variant="outline"
               disabled={currentStep === 1}
               onClick={handlePrevStep}
-              className="h-12 px-6 text-sm font-bold gap-2 text-slate-700"
+              className="h-12 gap-2 px-6 text-sm font-bold text-slate-700"
             >
               <ChevronLeft className="h-4 w-4" /> Previous Step
             </Button>
 
-            <div className="flex items-center gap-3">
-              {currentStep < 4 ? (
-                <Button
-                  type="button"
-                  onClick={handleNextStep}
-                  className="h-12 px-7 text-sm font-bold bg-indigo-600 text-white shadow-md hover:bg-indigo-700 gap-2"
-                >
-                  Continue to Next Step <ChevronRight className="h-4 w-4" />
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={handleSubmitForm}
-                  disabled={saving}
-                  className="h-12 px-8 text-base font-extrabold bg-emerald-600 text-white shadow-lg hover:bg-emerald-700 gap-2"
-                >
-                  {saving ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="h-5 w-5" />
-                  )}
-                  {editingId ? "Save Changes" : "Register Tenant Now"}
-                </Button>
-              )}
-            </div>
+            {currentStep < 4 ? (
+              <Button
+                type="button"
+                onClick={handleNextStep}
+                className="h-12 gap-2 bg-indigo-600 px-7 text-sm font-bold text-white shadow-md hover:bg-indigo-700"
+              >
+                Continue to Next Step <ChevronRight className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={handleSubmitForm}
+                disabled={saving}
+                className="h-12 gap-2 bg-emerald-600 px-8 text-base font-extrabold text-white shadow-lg hover:bg-emerald-700"
+              >
+                {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
+                {editingId ? "Save Changes" : "Register Tenant Now"}
+              </Button>
+            )}
           </div>
         </div>
       )}
 
-      {/* -------------------------------------------------------------------------
-          FILTER & SEARCH BAR
-      ------------------------------------------------------------------------- */}
+      {/* ----------------------------- SEARCH + FILTER ----------------------------- */}
       <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <Search className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
@@ -1658,7 +1385,10 @@ export default function TenantsPage() {
             type="text"
             placeholder="Search by tenant name, building, flat number, or phone..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
             className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-12 pr-4 text-base font-medium text-slate-800 outline-none transition focus:border-indigo-500 focus:bg-white"
           />
         </div>
@@ -1667,7 +1397,10 @@ export default function TenantsPage() {
           <span className="text-sm font-bold text-slate-500">Status:</span>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
             className="h-12 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 outline-none focus:border-indigo-500"
           >
             <option value="all">All Tenants ({tenants.length})</option>
@@ -1677,9 +1410,7 @@ export default function TenantsPage() {
         </div>
       </div>
 
-      {/* -------------------------------------------------------------------------
-          TENANTS TABLE
-      ------------------------------------------------------------------------- */}
+      {/* ------------------------------ TENANTS TABLE ------------------------------ */}
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-base">
@@ -1694,21 +1425,28 @@ export default function TenantsPage() {
                 <th className="py-4 pl-4 pr-6 text-right">Actions</th>
               </tr>
             </thead>
+
             <tbody className="divide-y divide-slate-100">
               {filteredTenants.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-16 text-center text-base font-semibold text-slate-400">
-                    No tenants found matching your search.
+                    {tenants.length === 0
+                      ? 'No tenants yet. Click "Add New Tenant" to add one.'
+                      : "No tenants found matching your search."}
                   </td>
                 </tr>
               ) : (
-                filteredTenants.map((t) => (
-                  <tr key={t._id} className="hover:bg-slate-50/60 transition">
+                paginatedTenants.map((t) => (
+                  // Row var click kela ki View dialog ughadto
+                  <tr
+                    key={t._id}
+                    onClick={() => setViewingTenant(t)}
+                    className="cursor-pointer transition hover:bg-indigo-50/40"
+                  >
                     <td className="py-4 pl-6 pr-4">
                       <p className="text-base font-extrabold text-slate-900">{t.name}</p>
                       <div className="mt-1 flex items-center gap-2 text-sm font-medium text-slate-500">
                         <span>{t.phone}</span>
-                        {t.email && <span>· {t.email}</span>}
                       </div>
                     </td>
 
@@ -1736,12 +1474,7 @@ export default function TenantsPage() {
 
                     <td className="px-4 py-4">
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${t.policeVerification === "Verified"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : t.policeVerification === "In Progress"
-                            ? "bg-sky-50 text-sky-700"
-                            : "bg-amber-50 text-amber-700"
-                          }`}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${verificationClass(t.policeVerification)}`}
                       >
                         <ShieldCheck className="h-3.5 w-3.5" />
                         {t.policeVerification || "Pending"}
@@ -1761,19 +1494,26 @@ export default function TenantsPage() {
 
                     <td className="py-4 pl-4 pr-6 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        {/* stopPropagation: button dabla tar row cha click (View dialog) hou naye */}
                         <button
                           type="button"
-                          onClick={() => handleOpenEditForm(t)}
                           title="Edit tenant"
-                          className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-600"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openForm(t);
+                          }}
+                          className="cursor-pointer rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-indigo-600"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteTenant(t._id, t.name)}
                           title="Delete tenant"
-                          className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-rose-50 hover:text-rose-600"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteTenant(t._id, t.name);
+                          }}
+                          className="cursor-pointer rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-rose-50 hover:text-rose-600"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1785,7 +1525,224 @@ export default function TenantsPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination bar */}
+        {totalPages > 0 && (
+          <div className="flex flex-col gap-3 border-t border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-slate-500">Rows per page:</span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm outline-none focus:border-indigo-500"
+              >
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </select>
+            </div>
+
+            <p className="text-sm text-slate-500">
+              Showing {startIndex + 1} to {Math.min(startIndex + itemsPerPage, filteredTenants.length)} of{" "}
+              {filteredTenants.length} tenants
+            </p>
+
+            {totalPages > 1 && (
+              <Pagination className="mx-0 w-auto">
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious
+                      href="#"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setCurrentPage((prev) => Math.max(prev - 1, 1));
+                      }}
+                      className={safePage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                    />
+                  </PaginationItem>
+
+                  {Array.from({ length: totalPages }, (_, i) => (
+                    <PaginationItem key={i}>
+                      <PaginationLink
+                        href="#"
+                        isActive={safePage === i + 1}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setCurrentPage(i + 1);
+                        }}
+                      >
+                        {i + 1}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ))}
+
+                  <PaginationItem>
+                    <PaginationNext
+                      href="#"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setCurrentPage((prev) => Math.min(prev + 1, totalPages));
+                      }}
+                      className={safePage === totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* --------------------------- VIEW TENANT DIALOG --------------------------- */}
+      <Dialog
+        open={!!viewingTenant}
+        onOpenChange={(open) => {
+          if (!open) setViewingTenant(null);
+        }}
+      >
+        <DialogContent className="overflow-hidden rounded-2xl border-0 bg-white p-0 shadow-2xl sm:max-w-lg">
+          {viewingTenant && (
+            <>
+              {/* Header: naav + property */}
+              <DialogHeader className="border-b border-slate-100 bg-slate-50/80 px-6 py-5">
+                <div className="flex items-center gap-3 pr-6">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-lg font-black text-indigo-700">
+                    {viewingTenant.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <DialogTitle className="text-lg font-bold text-slate-900">{viewingTenant.name}</DialogTitle>
+                    <DialogDescription className="mt-0.5 text-xs text-slate-500">
+                      {viewingTenant.propertyName} · {viewingTenant.unit}
+                      {viewingTenant.wing ? ` (${viewingTenant.wing})` : ""}
+                    </DialogDescription>
+                  </div>
+                </div>
+              </DialogHeader>
+
+              <div className="max-h-[70vh] space-y-4 overflow-y-auto px-6 py-5">
+                {/* Rent + status */}
+                <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+                  <div>
+                    <p className="text-xs font-medium text-slate-500">Monthly Rent</p>
+                    <p className="mt-0.5 text-2xl font-bold text-slate-900">
+                      ₹{(viewingTenant.monthlyRent || 0).toLocaleString("en-IN")}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Deposit: ₹{(viewingTenant.securityDeposit || 0).toLocaleString("en-IN")}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1.5">
+                    <span
+                      className={`inline-block rounded-full px-3 py-1 text-xs font-extrabold capitalize ${viewingTenant.status === "active"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-200 text-slate-700"
+                        }`}
+                    >
+                      {viewingTenant.status}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-bold ${verificationClass(viewingTenant.policeVerification)}`}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {viewingTenant.policeVerification || "Pending"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Contact + KYC */}
+                <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Phone Number</p>
+                    <a
+                      href={`tel:${viewingTenant.phone}`}
+                      className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:underline"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      {viewingTenant.phone}
+                    </a>
+                  </div>
+
+                  <InfoItem label="Email Address" icon={<Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />}>
+                    <span>{viewingTenant.email || "Not provided"}</span>
+                  </InfoItem>
+
+                  <InfoItem label="Aadhaar Number" icon={<FileCheck className="h-3.5 w-3.5 text-slate-400" />}>
+                    <span>{viewingTenant.aadhaarNumber || "Not provided"}</span>
+                  </InfoItem>
+
+                  <InfoItem label="Emergency Contact" icon={<User className="h-3.5 w-3.5 shrink-0 text-slate-400" />}>
+                    <span>{viewingTenant.emergencyContact || "Not provided"}</span>
+                  </InfoItem>
+
+                  <InfoItem
+                    label="Agreement Duration"
+                    icon={<Calendar className="h-3.5 w-3.5 text-slate-400" />}
+                    className="sm:col-span-2"
+                  >
+                    <span>
+                      {viewingTenant.moveInDate || "N/A"} → {viewingTenant.leaseEndDate || "Ongoing"}
+                    </span>
+                  </InfoItem>
+                </div>
+
+                {/* Notes */}
+                <div className="space-y-1.5 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>Notes</span>
+                  </div>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                    {viewingTenant.notes?.trim() ? viewingTenant.notes : "No additional notes for this tenant."}
+                  </p>
+                </div>
+              </div>
+
+              {/* Footer: WhatsApp / Close / Edit */}
+              {/* <DialogFooter className="flex flex-row flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
+                <a
+                  href={`https://wa.me/91${cleanPhone(viewingTenant.phone)}?text=${encodeURIComponent(
+                    `Hello ${viewingTenant.name}, this is a message regarding ${viewingTenant.propertyName} (${viewingTenant.unit}).`,
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  WhatsApp
+                </a>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setViewingTenant(null)}
+                    className="h-9 cursor-pointer rounded-xl border-slate-200 px-4 text-xs font-semibold text-slate-600"
+                  >
+                    Close
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      const target = viewingTenant;
+                      setViewingTenant(null);
+                      openForm(target);
+                    }}
+                    className="h-9 cursor-pointer rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700"
+                  >
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                    Edit Tenant
+                  </Button>
+                </div>
+              </DialogFooter> */}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

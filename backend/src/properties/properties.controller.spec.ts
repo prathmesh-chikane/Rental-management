@@ -6,7 +6,7 @@ describe('PropertiesController', () => {
   let controller: PropertiesController;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    const testingModule: TestingModule = await Test.createTestingModule({
       controllers: [PropertiesController],
       providers: [
         {
@@ -23,7 +23,7 @@ describe('PropertiesController', () => {
       ],
     }).compile();
 
-    controller = module.get<PropertiesController>(PropertiesController);
+    controller = testingModule.get<PropertiesController>(PropertiesController);
   });
 
   it('should be defined', () => {

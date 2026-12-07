@@ -9,7 +9,7 @@ export class Tenant {
   @Prop({ required: true, trim: true })
   name: string;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ default: '', trim: true })
   email: string;
 
   @Prop({ required: true, trim: true })
