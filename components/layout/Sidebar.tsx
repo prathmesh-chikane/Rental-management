@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   House,
-  LayoutDashboard,
   Building2,
   UsersRound,
   FileText,
@@ -79,12 +78,17 @@ export default function AppSidebar() {
   return (
     <Sidebar collapsible="offcanvas" className="bg-[#111827]">
       <SidebarHeader className="border-b border-white/10 bg-[#111827] p-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500">
-            <LayoutDashboard className="h-5 w-5 text-white" />
-          </div>
-          <span className="font-semibold text-white">Property Manager</span>
+
+
+        {/* Sidebar Brand Logo */}
+        <div className="flex h-[40px] items-center justify-center">
+          <img
+            src="/logo.png"
+            alt="BrahmaAstra.ai"
+            className="h-15 w-full object-contain mr-8"
+          />
         </div>
+
       </SidebarHeader>
 
       <SidebarContent className="bg-[#111827] text-white">

@@ -20,9 +20,21 @@ export default function AdminLayoutClient({
 
         if (!token) {
             router.replace("/login");
-        } else {
-            setAuthorized(true);
+            return;
         }
+
+        try {
+            const rawUser = localStorage.getItem("user");
+            const parsedUser = rawUser ? JSON.parse(rawUser) : null;
+            if (parsedUser?.role === "tenant") {
+                router.replace("/tenant-dashboard");
+                return;
+            }
+        } catch {
+            // ignore JSON parse error
+        }
+
+        setAuthorized(true);
     }, [router]);
 
     return (

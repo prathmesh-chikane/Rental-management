@@ -81,7 +81,11 @@ export default function LoginPage() {
                 localStorage.setItem("user", JSON.stringify(res.user));
             }
 
-            router.replace("/dashboard");
+            if (res.user?.role === "tenant") {
+                router.replace("/tenant-dashboard");
+            } else {
+                router.replace("/dashboard");
+            }
 
         } catch (err: unknown) {
             setError(

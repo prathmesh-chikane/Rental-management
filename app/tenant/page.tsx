@@ -87,68 +87,7 @@ type UnitOption = {
 // A real MongoDB id looks like 64f1a2b3c4d5e6f7a8b9c0d1. Demo properties ("prop-1") do not.
 const isRealId = (id: string) => /^[a-f0-9]{24}$/i.test(id);
 
-const DEFAULT_PROPERTY_OPTIONS: PropertyOption[] = [
-  {
-    id: "prop-1",
-    name: "Greenfield Heights",
-    location: "Andheri West, Mumbai",
-    totalUnits: 24,
-    occupied: 22,
-    vacant: 2,
-    suggestedRent: 42000,
-    isAvailable: true,
-  },
-  {
-    id: "prop-2",
-    name: "Lakeview Towers",
-    location: "Powai, Mumbai",
-    totalUnits: 30,
-    occupied: 27,
-    vacant: 3,
-    suggestedRent: 55000,
-    isAvailable: true,
-  },
-  {
-    id: "prop-3",
-    name: "Royal Palms Residency",
-    location: "Thane West",
-    totalUnits: 10,
-    occupied: 8,
-    vacant: 2,
-    suggestedRent: 85000,
-    isAvailable: true,
-  },
-  {
-    id: "prop-4",
-    name: "Silver Oak Enclave",
-    location: "Kandivali East",
-    totalUnits: 12,
-    occupied: 9,
-    vacant: 3,
-    suggestedRent: 18500,
-    isAvailable: true,
-  },
-  {
-    id: "prop-5",
-    name: "Sea Breeze Studios",
-    location: "Bandra West",
-    totalUnits: 6,
-    occupied: 3,
-    vacant: 3,
-    suggestedRent: 24000,
-    isAvailable: true,
-  },
-  {
-    id: "prop-6",
-    name: "Orchid Park",
-    location: "Navi Mumbai",
-    totalUnits: 2,
-    occupied: 2,
-    vacant: 0,
-    suggestedRent: 14000,
-    isAvailable: false, // Fully occupied!
-  },
-];
+const DEFAULT_PROPERTY_OPTIONS: PropertyOption[] = [];
 
 const INITIAL_BASE_TENANTS: Tenant[] = [
   {
