@@ -85,7 +85,7 @@ export default function AppSidebar() {
           <img
             src="/logo.png"
             alt="BrahmaAstra.ai"
-            className="h-15 w-full object-contain mr-8"
+            className="h-48 w-full object-contain mr-8"
           />
         </div>
 
