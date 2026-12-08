@@ -63,7 +63,7 @@ export class OrganizationsService {
                 id,
                 data,
                 {
-                    new: true, // Update झालेला नवीन Data return करतो
+                    returnDocument: 'after',
                     runValidators: true, // Schema मधील validators तपासतो
                 },
             )

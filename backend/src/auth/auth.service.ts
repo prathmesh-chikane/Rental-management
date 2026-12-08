@@ -226,7 +226,7 @@ export class AuthService {
     if (body.email?.trim()) updateData.email = body.email.trim().toLowerCase();
 
     const updated = await this.userModel
-      .findByIdAndUpdate(body.userId, updateData, { new: true })
+      .findByIdAndUpdate(body.userId, updateData, { returnDocument: 'after' })
       .exec();
 
     if (!updated) {

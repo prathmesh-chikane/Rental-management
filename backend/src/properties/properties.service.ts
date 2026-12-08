@@ -87,7 +87,10 @@ export class PropertiesService implements OnModuleInit {
   // 4. Property अपडेट करणे
   async update(id: string, updatePropertyDto: UpdatePropertyDto): Promise<PropertyDocument> {
     const property = await this.propertyModel
-      .findByIdAndUpdate(id, updatePropertyDto, { new: true, runValidators: true })
+      .findByIdAndUpdate(id, updatePropertyDto, {
+        returnDocument: 'after',
+        runValidators: true,
+      })
       .exec();
 
     if (!property) {

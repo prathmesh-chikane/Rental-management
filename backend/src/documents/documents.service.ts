@@ -36,10 +36,7 @@ export class DocumentsService {
   }
 
   async findAll() {
-    const docs = await this.documentModel
-      .find()
-      .sort({ createdAt: -1 })
-      .exec();
+    const docs = await this.documentModel.find().sort({ createdAt: -1 }).exec();
 
     return docs.map((doc) => {
       const obj = doc.toObject();
@@ -86,7 +83,7 @@ export class DocumentsService {
           ...dto,
           ...(nextStatus ? { status: nextStatus } : {}),
         },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
 

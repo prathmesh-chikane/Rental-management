@@ -143,7 +143,7 @@ export class UnitsService {
             .findOneAndUpdate(
                 { ...filter, $or: [{ status: 'vacant' }, { tenantId: tenant }] },
                 { $set: { status: 'occupied', tenantId: tenant } },
-                { new: true },
+                { returnDocument: 'after' },
             )
             .exec();
 

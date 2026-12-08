@@ -2,9 +2,14 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
+import { json, urlencoded } from 'express';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // bootstrap() मध्ये:
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+
+  app.use(json({ limit: '10mb' }));
+  app.use(urlencoded({ extended: true, limit: '10mb' }));
 
   const configService = app.get(ConfigService);
 
@@ -48,7 +53,7 @@ async function bootstrap() {
 
   const port = Number(configService.get<string>('PORT')) || 3001;
 
-  await app.listen(port, '0.0.0.0');    //render deployment
+  await app.listen(port, '0.0.0.0'); //render deployment
 
   console.log(`Backend running: http://localhost:${port}`);
   console.log(`API URL: http://localhost:${port}/trishul/`);

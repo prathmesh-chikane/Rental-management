@@ -32,14 +32,14 @@ export class SettingsService {
       return this.settingsModel.create(body);
     }
     return this.settingsModel
-      .findByIdAndUpdate(existing._id, body, { new: true })
+      .findByIdAndUpdate(existing._id, body, { returnDocument: 'after' })
       .exec();
   }
 
   async updateSection(body: Record<string, unknown>) {
     const existing = await this.getSettings();
     return this.settingsModel
-      .findByIdAndUpdate(existing._id, { $set: body }, { new: true })
+      .findByIdAndUpdate(existing._id, { $set: body }, { returnDocument: 'after' })
       .exec();
   }
 }

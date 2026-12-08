@@ -127,7 +127,7 @@ export class InvoicesService {
         filter,
         updateInvoiceDto,
         {
-          new: true,
+          returnDocument: 'after',
           runValidators: true,
         },
       )
@@ -173,7 +173,7 @@ export class InvoicesService {
           transactionId: payload?.transactionId || '',
         },
         {
-          new: true,
+          returnDocument: 'after',
           runValidators: true,
         },
       )

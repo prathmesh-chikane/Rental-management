@@ -78,7 +78,7 @@ export class ExpensesService {
     // 4. आधीपासून असलेल्या Expense ची माहिती बदलण्यासाठी वापरतो.
     // उदाहरण: Pending Expense चे status Paid करणे.
     // findByIdAndUpdate() ID वरून Expense शोधून माहिती update करते.
-    // new: true मुळे update झालेला नवीन data मिळतो.
+    // returnDocument: 'after' मुळे update झालेला data मिळतो.
     // runValidators: true मुळे Schema मधील validation पुन्हा तपासले जाते.
 
     async update(
@@ -110,7 +110,7 @@ export class ExpensesService {
 
         const updatedExpense = await this.expenseModel
             .findByIdAndUpdate(id, updateData, {
-                new: true,
+                returnDocument: 'after',
                 runValidators: true,
             })
             .populate('property', 'name location')

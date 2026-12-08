@@ -139,7 +139,7 @@ export class TenantsService implements OnModuleInit {
     }
 
     const updated = await this.tenantModel
-      .findByIdAndUpdate(id, updateTenantDto, { new: true })
+      .findByIdAndUpdate(id, updateTenantDto, { returnDocument: 'after' })
       .exec();
 
     // जर Property बदलली असेल तर जुन्यात -1 आणि नवीनमध्ये +1

@@ -1195,7 +1195,7 @@ export default function PropertyForm({ editing, saving, serverError, onSave, onC
                                                     type="text"
                                                     value={form.image.startsWith("data:") ? "" : form.image}
                                                     onChange={handleChange}
-                                                    placeholder="Paste image link e.g. https://images.unsplash.com/..."
+                                                    placeholder="Paste image link e.g. https://images.google.com/..."
                                                     className={inputBaseStyle}
                                                 />
                                             </div>

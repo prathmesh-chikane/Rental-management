@@ -167,15 +167,14 @@ export default function DocumentsPage() {
   // ---------------------------------------------------------------------------
   // Load Documents, Properties & Tenants
   // ---------------------------------------------------------------------------
-  const loadData = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    setPageError("");
-
+  const loadData = useCallback(async () => {
     const [docsRes, propsRes, tenantsRes] = await Promise.allSettled([
       api.get<ListResponse<DocumentRecord>>("/documents"),
       api.get<ListResponse<PropertyOption>>("/properties"),
       api.get<ListResponse<TenantOption>>("/tenants"),
     ]);
+
+    setPageError("");
 
     if (docsRes.status === "fulfilled") {
       setDocuments(toList(docsRes.value));
@@ -194,8 +193,13 @@ export default function DocumentsPage() {
     setRefreshing(false);
   }, []);
 
+  const refreshData = useCallback(async () => {
+    setRefreshing(true);
+    await loadData();
+  }, [loadData]);
+
   useEffect(() => {
-    loadData();
+    void Promise.resolve().then(loadData);
   }, [loadData]);
 
   // ---------------------------------------------------------------------------
@@ -283,7 +287,7 @@ export default function DocumentsPage() {
       }
       setIsModalOpen(false);
       setEditingDoc(null);
-      await loadData(true);
+      await refreshData();
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : "Failed to save document");
     } finally {
@@ -296,7 +300,7 @@ export default function DocumentsPage() {
     try {
       await api.delete(`/documents/${doc._id}`);
       if (viewingDoc?._id === doc._id) setViewingDoc(null);
-      await loadData(true);
+      await refreshData();
     } catch (err: unknown) {
       setPageError(err instanceof Error ? err.message : "Failed to delete document");
     }
@@ -365,7 +369,7 @@ export default function DocumentsPage() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => loadData(true)}
+            onClick={refreshData}
             disabled={refreshing}
             className="cursor-pointer gap-2 rounded-xl border-slate-300 bg-white font-bold text-slate-700"
           >

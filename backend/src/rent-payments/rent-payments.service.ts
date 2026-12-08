@@ -88,7 +88,7 @@ export class RentPaymentsService {
 
     const updated = await this.paymentModel
       .findOneAndUpdate(filter, dto, {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       })
       .exec();
@@ -113,7 +113,7 @@ export class RentPaymentsService {
           date: this.getTodayString(),
         },
         {
-          new: true,
+          returnDocument: 'after',
           runValidators: true,
         },
       )
