@@ -515,7 +515,6 @@ function PasswordForm(props: { onChangePassword: (values: PasswordValues) => Pro
 const TABS: { key: TabKey; label: string; icon: IconType }[] = [
   { key: "company", label: "Company profile", icon: Building2 },
   { key: "security", label: "Security", icon: Lock },
-  { key: "logout", label: "Logout", icon: LogOut },
 ];
 
 export default function SettingsPage() {
