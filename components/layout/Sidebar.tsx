@@ -78,10 +78,14 @@ export default function AppSidebar() {
   return (
     <Sidebar collapsible="offcanvas" className="bg-[#111827]">
       <SidebarHeader className="border-b border-white/10 bg-[#111827] p-3">
+<<<<<<< HEAD
 
 
         {/* Sidebar Brand Logo */}
         <div className="flex h-[40px] items-center justify-center">
+=======
+      <div className="flex h-[40px] items-center justify-center">
+>>>>>>> 1618fcb3242fe2ddef757bf965156decb84c8897
           <img
             src="/logo.png"
             alt="BrahmaAstra.ai"
