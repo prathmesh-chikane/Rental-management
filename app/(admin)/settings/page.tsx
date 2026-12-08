@@ -675,6 +675,15 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
+          <Button
+          type="button"
+          variant="outline"
+          onClick={handleLogout}
+          className="gap-2 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+        >
+          <LogOut className="h-4 w-4" />
+          Logout
+        </Button>
     </div>
   );
 }
