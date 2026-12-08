@@ -84,7 +84,7 @@ export default function AppSidebar() {
             src="/logo.png"
             alt="BrahmaAstra.ai"
             width={200}
-            height={200}
+            height={220}
             priority
             className="h-64 w-full object-contain mr-8"
           />
