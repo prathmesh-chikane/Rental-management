@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Image from "next/image";
 import {
   House,
   Building2,
@@ -78,21 +79,16 @@ export default function AppSidebar() {
   return (
     <Sidebar collapsible="offcanvas" className="bg-[#111827]">
       <SidebarHeader className="border-b border-white/10 bg-[#111827] p-3">
-<<<<<<< HEAD
-
-
-        {/* Sidebar Brand Logo */}
         <div className="flex h-[40px] items-center justify-center">
-=======
-      <div className="flex h-[40px] items-center justify-center">
->>>>>>> 1618fcb3242fe2ddef757bf965156decb84c8897
-          <img
+          <Image
             src="/logo.png"
             alt="BrahmaAstra.ai"
-            className="h-48 w-full object-contain mr-8"
+            width={200}
+            height={80}
+            priority
+            className="h-15 w-full object-contain mr-8"
           />
         </div>
-
       </SidebarHeader>
 
       <SidebarContent className="bg-[#111827] text-white">
@@ -125,10 +121,11 @@ export default function AppSidebar() {
                       tooltip={item.name}
                       className={`
                   h-11 w-full text-base
-                  ${isActive
-                          ? "bg-gray-600 text-white hover:bg-gray-400 hover:text-white"
-                          : "text-slate-300 hover:bg-white/10 hover:text-white"
-                        }
+                  ${
+                    isActive
+                      ? "bg-gray-600 text-white hover:bg-gray-400 hover:text-white"
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  }
                 `}
                     >
                       <Icon className="h-5 w-5" />
