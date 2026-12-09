@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
+import { useAuthStore } from "@/store/auth-store";
 
 const HERO_IMAGE = "/login-hero.png";
 
@@ -46,6 +47,7 @@ const inputClass =
 
 export default function LoginPage() {
     const router = useRouter();
+    const setUser = useAuthStore((state) => state.setUser);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false); // password dakhva / lapva
@@ -76,9 +78,12 @@ export default function LoginPage() {
             // Save access token
             localStorage.setItem("access_token", token);
 
-            // Save user details
+            // Save user details in localStorage and Zustand
             if (res.user) {
                 localStorage.setItem("user", JSON.stringify(res.user));
+
+                // Update global Zustand state
+                setUser(res.user);
             }
 
             if (res.user?.role === "tenant") {

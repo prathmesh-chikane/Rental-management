@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
+import { useAuthStore } from "@/store/auth-store";
 
 const breadcrumbGroups: Record<string, string> = {
   properties: "Properties",
@@ -142,7 +143,8 @@ function paymentToAlert(
   const hasValidDate = dueDate !== null && !Number.isNaN(dueDate.getTime());
 
   const isOverdue =
-    status === "overdue" || (hasValidDate && dueDate.getTime() < today.getTime());
+    status === "overdue" ||
+    (hasValidDate && dueDate.getTime() < today.getTime());
 
   let isDueSoon = false;
   if (!isOverdue && hasValidDate) {
@@ -172,10 +174,7 @@ export default function Topbar() {
   const pathname = usePathname();
   const [notifications, setNotifications] = useState<AlertItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [user, setUser] = useState<{
-    name?: string;
-    role?: string;
-  }>({});
+  const user = useAuthStore((state) => state.user);
 
   // Bell button + dropdown ya donhi cha mila wrapper. Ha ref baher cha click olkhayla vaparto.
   const notificationRef = useRef<HTMLDivElement>(null);
@@ -284,28 +283,12 @@ export default function Topbar() {
 
   const sectionName = breadcrumbGroups[currentSegment];
 
-  const currentPage =
-    pageLabels[currentSegment] || currentSegment;
+  const currentPage = pageLabels[currentSegment] || currentSegment;
 
-  const isDetailPage = segments.length > 1;
-
-
-  //profil 
-  // LocalStorage madhun logged-in user chi mahiti ghe
-  useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-
-    if (savedUser) {
-      try {
-        setUser(JSON.parse(savedUser));
-      } catch {
-        localStorage.removeItem("user");
-      }
-    }
-  }, []);
+  const isDetailPage = segments.length > 1
 
   // User name madhun initials generate kar
-  const initials = (user.name || "Admin")
+  const initials = (user?.name || "Admin")
     .trim()
     .split(/\s+/)
     .map((name) => name[0])
@@ -316,10 +299,8 @@ export default function Topbar() {
   //------------ profile end --------------
   return (
     <header className="sticky top-0 z-50 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm sm:px-6">
-
       {/* Left Section: Sidebar + Breadcrumb */}
       <div className="flex min-w-0 flex-1 items-center gap-4">
-
         <SidebarTrigger
           aria-label="Toggle navigation"
           className="shrink-0 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -339,9 +320,7 @@ export default function Topbar() {
               {/* Parent Section */}
               {sectionName && (
                 <>
-                  <span className="shrink-0 text-slate-500">
-                    {sectionName}
-                  </span>
+                  <span className="shrink-0 text-slate-500">{sectionName}</span>
 
                   <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
                 </>
@@ -358,7 +337,6 @@ export default function Topbar() {
                   </Link>
 
                   <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-
                 </>
               ) : (
                 <span className="truncate font-semibold text-slate-900">
@@ -372,7 +350,6 @@ export default function Topbar() {
 
       {/* Right Section: Notifications + Profile */}
       <div className="flex shrink-0 items-center gap-4 pl-3">
-
         {/* Notification Bell + Dropdown */}
         <div className="relative" ref={notificationRef}>
           <button
@@ -398,11 +375,9 @@ export default function Topbar() {
 
           {/* Dropdown List */}
           {isOpen && (
-            <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl z-50">
+            <div className="absolute left-1/2 -translate-x-1/2 md:left-auto md:right-0 md:translate-x-0 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl z-50">
               <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3">
-                <span className="text-sm font-bold text-slate-900">
-                  Alerts
-                </span>
+                <span className="text-sm font-bold text-slate-900">Alerts</span>
                 <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-600">
                   {notifications.length}
                 </span>
@@ -472,15 +447,16 @@ export default function Topbar() {
           {/* Dynamic User Name & Role */}
           <div className="hidden sm:block">
             <p className="text-sm font-semibold text-slate-900">
-              {user.name || "Admin"}
+              {user?.name || "Admin"}
             </p>
 
             <p className="text-xs text-slate-500">
-              {user.role || "Admin"}
+              {user?.role || "Admin"}
             </p>
           </div>
 
           <ChevronDown className="hidden h-4 w-4 text-slate-600 sm:block" />
+
         </div>
       </div>
     </header>

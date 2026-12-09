@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import {
   House,
@@ -35,6 +35,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useAuthStore } from "@/store/auth-store";
+
 const menuGroups = [
   {
     items: [{ name: "Dashboard", href: "/dashboard", icon: House }],
@@ -75,6 +77,17 @@ const menuGroups = [
 export default function AppSidebar() {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
+  const router = useRouter();
+
+  // User name madhun initials generate kar
+  const user = useAuthStore((state) => state.user)
+  const initials = (user?.name || "Admin")
+    .trim()
+    .split(/\s+/)
+    .map((name) => name[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <Sidebar collapsible="offcanvas" className="bg-[#111827]">
@@ -121,11 +134,10 @@ export default function AppSidebar() {
                       tooltip={item.name}
                       className={`
                   h-11 w-full text-base
-                  ${
-                    isActive
-                      ? "bg-gray-600 text-white hover:bg-gray-400 hover:text-white"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
-                  }
+                  ${isActive
+                          ? "bg-gray-600 text-white hover:bg-gray-400 hover:text-white"
+                          : "text-slate-300 hover:bg-white/10 hover:text-white"
+                        }
                 `}
                     >
                       <Icon className="h-5 w-5" />
@@ -141,9 +153,13 @@ export default function AppSidebar() {
 
       <SidebarFooter className="border-t border-white/10 bg-[#111827] p-4">
         <div className="flex items-center gap-3 text-white">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-700 font-semibold">
-            P
-          </div>
+          <button
+            type="button"
+            onClick={() => router.push("/settings")}
+            className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-violet-400 text-sm font-bold text-violet-300 transition-all duration-200 hover:bg-violet-500/20 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            aria-label="Open settings">
+            {initials}
+          </button>
           <div>
             <p className="text-sm font-medium">My Account</p>
             <p className="text-xs text-slate-400">Property manager</p>
