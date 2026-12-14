@@ -1,3 +1,4 @@
+// हा React Component आहे: UI चा विशिष्ट भाग (Form, Modal, Layout, Chart इ.) दाखवतो.
 
 "use client";
 
@@ -34,7 +35,7 @@ export default function AdminLayoutClient({
             // ignore JSON parse error
         }
 
-        setAuthorized(true);
+        void Promise.resolve().then(() => setAuthorized(true));
     }, [router]);
 
     return (

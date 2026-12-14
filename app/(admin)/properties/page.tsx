@@ -1,4 +1,5 @@
 "use client";
+// हे Next.js App Router पेज आहे: संबंधित URL वर UI दाखवते आणि API मधून डेटा आणते.
 
 // =============================================================================
 // page.tsx  (the Properties page)
@@ -30,7 +31,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api-client";
-import { propertyPortfolios } from "@/lib/mock-data/dashboard";
 import DeleteDialog from "./DeleteDialog";
 import PropertyCard from "./PropertyCard";
 import PropertyForm from "./PropertyForm";
@@ -139,7 +139,7 @@ export default function PropertiesPage() {
         setItems(applyOccupancyOverrides(list.map(cleanProperty)));
       } catch {
         setOffline(true);
-        setItems(applyOccupancyOverrides(propertyPortfolios.map(cleanProperty)));
+        setItems([]);
       } finally {
         setLoading(false);
       }
@@ -294,7 +294,7 @@ export default function PropertiesPage() {
           );
           await api.put(`/properties/${id}/units`, { units });
         }
-        setMessage(offline || isLocal(id) ? `${payload.name} updated in demo mode` : `${payload.name} updated successfully`);
+        setMessage(`${payload.name} updated successfully`);
       } else {
         // ----- ADD a new property -----
         let newProperty: Property;
@@ -320,7 +320,7 @@ export default function PropertiesPage() {
           }
           setEditing(newProperty);
         }
-        setMessage(offline ? `${payload.name} added in demo mode` : `${payload.name} added successfully`);
+        setMessage(`${payload.name} added successfully`);
       }
 
       setFormOpen(false);
@@ -390,17 +390,6 @@ export default function PropertiesPage() {
           <Plus className="h-5 w-5" /> Add Property
         </Button>
       </header>
-
-      {/* ===== Demo mode warning if backend is offline ===== */}
-      {offline && (
-        <div className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-2xs">
-          <WifiOff className="h-5 w-5 shrink-0 text-amber-700" />
-          <span>
-            <strong>Demo Mode:</strong> The backend is unreachable. You are viewing sample data, and
-            any changes will be lost when you refresh the page.
-          </span>
-        </div>
-      )}
 
       {/* ===== KPI Metric Cards ===== */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
@@ -514,7 +503,7 @@ export default function PropertiesPage() {
                 className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white px-3.5 pr-8 text-xs font-bold text-slate-900 shadow-2xs outline-none hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100"
               >
                 <option value="All">All Statuses</option>
-                <option value="Fully Leased">Fully Leased</option>
+                <option value="Fully Occupied">Fully Occupied</option>
                 <option value="Has Vacancies">Has Vacancies</option>
                 <option value="Vacant">Vacant</option>
               </select>

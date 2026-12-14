@@ -1,3 +1,4 @@
+// हा React Component आहे: UI चा विशिष्ट भाग (Form, Modal, Layout, Chart इ.) दाखवतो.
 /**
  * @file RentChart.tsx
  * @description Advanced interactive financial analytics chart for rental property management.
@@ -45,11 +46,10 @@ export default function RentChart() {
           <button
             type="button"
             onClick={() => setActiveView("collection")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all ${
-              activeView === "collection"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all ${activeView === "collection"
                 ? "bg-white text-emerald-800 shadow-2xs font-bold"
                 : "hover:text-slate-900"
-            }`}
+              }`}
           >
             <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
             <span>Target vs Collected</span>
@@ -58,11 +58,10 @@ export default function RentChart() {
           <button
             type="button"
             onClick={() => setActiveView("cashflow")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all ${
-              activeView === "cashflow"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all ${activeView === "cashflow"
                 ? "bg-white text-emerald-800 shadow-2xs font-bold"
                 : "hover:text-slate-900"
-            }`}
+              }`}
           >
             <Layers className="h-3.5 w-3.5 text-sky-600" />
             <span>Net Cash Flow</span>
@@ -71,11 +70,10 @@ export default function RentChart() {
           <button
             type="button"
             onClick={() => setActiveView("expenses")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all ${
-              activeView === "expenses"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all ${activeView === "expenses"
                 ? "bg-white text-emerald-800 shadow-2xs font-bold"
                 : "hover:text-slate-900"
-            }`}
+              }`}
           >
             <PieChart className="h-3.5 w-3.5 text-amber-600" />
             <span>Expense Split</span>

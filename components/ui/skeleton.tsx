@@ -1,3 +1,4 @@
+// हा पुन्हा वापरता येणारा (Reusable) UI Component आहे.
 import { cn } from "cn"
 
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {

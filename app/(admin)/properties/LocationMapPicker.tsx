@@ -1,4 +1,5 @@
 "use client";
+// ही Frontend (Next.js) मधील सहाय्यक/कॉन्फिगरेशन फाइल आहे.
 
 import { useRef, useState } from "react";
 import { Link2, LocateFixed, MapPin, Search } from "lucide-react";

@@ -1,4 +1,5 @@
 "use client";
+// हे Next.js App Router पेज आहे: संबंधित URL वर UI दाखवते आणि API मधून डेटा आणते.
 
 // =============================================================================
 // app/(admin)/rent-payments/page.tsx — RENT & PAYMENTS
@@ -1300,14 +1301,12 @@ export default function RentPaymentsPage() {
                   <DetailItem
                     label="Payment Mode"
                     icon={
-                      viewingPayment.displayStatus === "Paid"
+                      viewingPayment.paymentMethod
                         ? METHOD_ICON[viewingPayment.paymentMethod]
                         : undefined
                     }
                   >
-                    {viewingPayment.displayStatus === "Paid"
-                      ? viewingPayment.paymentMethod
-                      : "—"}
+                    {viewingPayment.paymentMethod || "—"}
                   </DetailItem>
 
                   {viewingPayment.reference && (
@@ -1318,6 +1317,19 @@ export default function RentPaymentsPage() {
                     </DetailItem>
                   )}
                 </div>
+
+                {(viewingPayment as unknown as { receiptImage?: string }).receiptImage && (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                      Payment Screenshot
+                    </p>
+                    <img
+                      src={(viewingPayment as unknown as { receiptImage?: string }).receiptImage}
+                      alt="Payment Receipt Screenshot"
+                      className="max-h-64 w-full rounded-xl border border-slate-200 object-contain bg-slate-50"
+                    />
+                  </div>
+                )}
               </div>
             </>
           )}

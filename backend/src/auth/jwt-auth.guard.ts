@@ -1,3 +1,4 @@
+// ही Backend (NestJS) मधील सहाय्यक/कॉन्फिगरेशन फाइल आहे.
 import {
   CanActivate,
   ExecutionContext,
@@ -19,7 +20,7 @@ type AuthenticatedRequest = {
   user?: {
     sub?: string;
     role?: string;
-    organizationId: string;
+    organizationId: string | null;
   };
 };
 
@@ -41,14 +42,20 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('The access token is invalid or expired');
     }
 
-    if (typeof payload.organizationId !== 'string' || !isValidObjectId(payload.organizationId)) {
+    const role = typeof payload.role === 'string' ? payload.role : undefined;
+    const orgId =
+      typeof payload.organizationId === 'string' && isValidObjectId(payload.organizationId)
+        ? payload.organizationId
+        : null;
+
+    if (role !== 'tenant' && !orgId) {
       throw new ForbiddenException('The authenticated account is not associated with an organization');
     }
 
     request.user = {
       sub: typeof payload.sub === 'string' ? payload.sub : undefined,
-      role: typeof payload.role === 'string' ? payload.role : undefined,
-      organizationId: payload.organizationId,
+      role,
+      organizationId: orgId,
     };
     return true;
   }

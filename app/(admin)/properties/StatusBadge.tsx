@@ -1,3 +1,4 @@
+// ही Frontend (Next.js) मधील सहाय्यक/कॉन्फिगरेशन फाइल आहे.
 // =============================================================================
 // StatusBadge.tsx
 // High-contrast, crystal-clear status pill ("Fully Leased", "Has Vacancies", "Vacant").
@@ -6,7 +7,7 @@
 import { getStatus, type Property } from "./property-utils";
 
 const STYLES = {
-    "Fully Leased": {
+    "Fully Occupied": {
         badge: "border-emerald-300 bg-emerald-50 text-emerald-800",
     },
     "Has Vacancies": {

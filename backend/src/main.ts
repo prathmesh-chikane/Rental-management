@@ -1,3 +1,4 @@
+// ही Backend (NestJS) मधील सहाय्यक/कॉन्फिगरेशन फाइल आहे.
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';

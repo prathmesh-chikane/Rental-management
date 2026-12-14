@@ -1,205 +1,307 @@
-import { Injectable, NotFoundException, OnModuleInit, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+
 import { Tenant, TenantDocument } from './schemas/tenant.schema.js';
 import { CreateTenantDto } from './dto/create-tenant.dto.js';
 import { UpdateTenantDto } from './dto/update-tenant.dto.js';
-import { Property, PropertyDocument } from '../properties/schemas/property.schema.js';
+
+import {
+  Property,
+  PropertyDocument,
+} from '../properties/schemas/property.schema.js';
+
+import { User, UserDocument } from '../users/schemas/user.schema.js';
 
 @Injectable()
-export class TenantsService implements OnModuleInit {
+export class TenantsService {
   private readonly logger = new Logger(TenantsService.name);
 
   constructor(
     @InjectModel(Tenant.name)
     private readonly tenantModel: Model<TenantDocument>,
+
     @InjectModel(Property.name)
     private readonly propertyModel: Model<PropertyDocument>,
+
+    @InjectModel(User.name)
+    private readonly userModel: Model<UserDocument>,
   ) {}
 
-  async onModuleInit() {
-    try {
-      const count = await this.tenantModel.countDocuments().exec();
-      if (count === 0) {
-        this.logger.log('No tenants found in DB. Seeding initial tenants...');
-        await this.seedDefaults();
-      }
-    } catch (err) {
-      this.logger.warn(`Could not seed tenants: ${(err as Error).message}`);
-    }
+  // Check whether tenant should occupy a property unit
+  private isOccupying(tenant: { status?: string; approvalStatus?: string }): boolean {
+    return (
+      tenant.status === 'active' &&
+      tenant.approvalStatus !== 'pending' &&
+      tenant.approvalStatus !== 'rejected'
+    );
   }
 
-  async seedDefaults() {
-    const defaults = [
-      {
-        name: 'Vikram Joshi',
-        email: 'vikram.joshi@example.com',
-        phone: '+91 98201 12345',
-        emergencyContact: '+91 98201 54321',
-        propertyName: 'Greenfield Heights',
-        unit: 'Flat 204',
-        wing: 'Wing A',
-        monthlyRent: 42000,
-        securityDeposit: 126000,
-        moveInDate: '2025-11-01',
-        leaseEndDate: '2027-10-31',
-        aadhaarNumber: '1234 5678 4589',
-        policeVerification: 'Verified',
-        status: 'active',
-        notes: 'Senior Software Engineer. Pays on time.',
-      },
-      {
-        name: 'Neha Kapoor',
-        email: 'neha.kapoor@example.com',
-        phone: '+91 98111 22334',
-        emergencyContact: '+91 98111 44332',
-        propertyName: 'Royal Palms Residency',
-        unit: 'Villa 02',
-        wing: 'Phase 1',
-        monthlyRent: 85000,
-        securityDeposit: 255000,
-        moveInDate: '2026-01-15',
-        leaseEndDate: '2028-01-14',
-        aadhaarNumber: '9876 5432 9821',
-        policeVerification: 'Verified',
-        status: 'active',
-        notes: 'Corporate Director.',
-      },
-      {
-        name: 'Arjun Mehta',
-        email: 'arjun.mehta@example.com',
-        phone: '+91 98333 44556',
-        emergencyContact: '+91 98333 66554',
-        propertyName: 'Silver Oak Enclave',
-        unit: 'Studio 105',
-        wing: 'Block B',
-        monthlyRent: 18500,
-        securityDeposit: 55500,
-        moveInDate: '2025-06-01',
-        leaseEndDate: '2026-05-31',
-        aadhaarNumber: '4567 8901 3341',
-        policeVerification: 'In Progress',
-        status: 'active',
-        notes: 'Freelance Architect.',
-      },
-      {
-        name: 'Sunita Verma',
-        email: 'sunita.v@example.com',
-        phone: '+91 98444 55667',
-        emergencyContact: '+91 98444 77665',
-        propertyName: 'Greenfield Heights',
-        unit: 'Flat 101',
-        wing: 'Wing B',
-        monthlyRent: 18000,
-        securityDeposit: 54000,
-        moveInDate: '2024-12-01',
-        leaseEndDate: '2026-11-30',
-        aadhaarNumber: '7890 1234 1122',
-        policeVerification: 'Verified',
-        status: 'active',
-        notes: 'Rent due follow-up required.',
-      },
-    ];
+  // 1. GET ALL TENANTS
+  async findAll(ownerId?: string): Promise<Tenant[]> {
+    const filter = ownerId ? { ownerId } : {};
 
-    return this.tenantModel.insertMany(defaults);
+    return this.tenantModel.find(filter).sort({ createdAt: -1 }).exec();
   }
 
-  // 1. सर्व भाडेकरू आणणे
-  async findAll(): Promise<Tenant[]> {
-    return this.tenantModel.find().sort({ createdAt: -1 }).exec();
-  }
-
-  // 2. एक भाडेकरू शोधणे
+  // 2. GET SINGLE TENANT
   async findOne(id: string): Promise<Tenant> {
     const tenant = await this.tenantModel.findById(id).exec();
+
     if (!tenant) {
       throw new NotFoundException(`Tenant with ID ${id} not found`);
     }
+
     return tenant;
   }
 
-  // 3. CREATE: नवीन भाडेकरू जोडणे आणि Property चे occupied count (+1) वाढवणे
+  // 3. CREATE TENANT
   async create(createTenantDto: CreateTenantDto): Promise<Tenant> {
-    const created = new this.tenantModel(createTenantDto);
-    const savedTenant = await created.save();
+    const createdTenant = new this.tenantModel(createTenantDto);
 
-    // संबंधित Property चे occupied count +1 करणे
-    if (createTenantDto.propertyName) {
-      await this.incrementPropertyOccupied(createTenantDto.propertyName, 1);
+    const savedTenant = await createdTenant.save();
+
+    // Update occupancy only when tenant is active and approved
+    if (savedTenant.propertyName && this.isOccupying(savedTenant)) {
+      await this.incrementPropertyOccupied(savedTenant.propertyName, 1);
     }
 
     return savedTenant;
   }
 
-  // 4. UPDATE: जर भाडेकरूची इमारत बदलली तर जुन्याचे (-1) आणि नवीनचे (+1) करणे
+  // 4. UPDATE TENANT
   async update(id: string, updateTenantDto: UpdateTenantDto): Promise<Tenant> {
     const oldTenant = await this.tenantModel.findById(id).exec();
+
     if (!oldTenant) {
       throw new NotFoundException(`Tenant with ID ${id} not found`);
     }
 
-    const updated = await this.tenantModel
-      .findByIdAndUpdate(id, updateTenantDto, { returnDocument: 'after' })
+    const updatedTenant = await this.tenantModel
+      .findByIdAndUpdate(
+        id,
+        { $set: updateTenantDto },
+        {
+          returnDocument: 'after',
+          runValidators: true,
+        },
+      )
       .exec();
 
-    // जर Property बदलली असेल तर जुन्यात -1 आणि नवीनमध्ये +1
-    if (
-      updateTenantDto.propertyName &&
-      updateTenantDto.propertyName !== oldTenant.propertyName
-    ) {
-      await this.incrementPropertyOccupied(oldTenant.propertyName, -1);
-      await this.incrementPropertyOccupied(updateTenantDto.propertyName, 1);
+    if (!updatedTenant) {
+      throw new NotFoundException(`Tenant with ID ${id} not found`);
     }
 
-    // जर status active वरून inactive झाले तर occupied count -1 करणे
-    if (oldTenant.status === 'active' && updateTenantDto.status === 'inactive') {
-      await this.incrementPropertyOccupied(updated!.propertyName, -1);
-    } else if (oldTenant.status === 'inactive' && updateTenantDto.status === 'active') {
-      await this.incrementPropertyOccupied(updated!.propertyName, 1);
+    const oldProperty = oldTenant.propertyName;
+    const newProperty = updatedTenant.propertyName;
+
+    const wasOccupying = this.isOccupying(oldTenant);
+    const isOccupyingNow = this.isOccupying(updatedTenant);
+
+    // Property changed
+    if (oldProperty !== newProperty) {
+      if (wasOccupying && oldProperty) {
+        await this.incrementPropertyOccupied(oldProperty, -1);
+      }
+
+      if (isOccupyingNow && newProperty) {
+        await this.incrementPropertyOccupied(newProperty, 1);
+      }
+    } else {
+      // Same property, only status changed
+      if (wasOccupying && !isOccupyingNow && oldProperty) {
+        await this.incrementPropertyOccupied(oldProperty, -1);
+      } else if (!wasOccupying && isOccupyingNow && newProperty) {
+        await this.incrementPropertyOccupied(newProperty, 1);
+      }
     }
 
-    return updated!;
+    return updatedTenant;
   }
 
-  // 5. DELETE: भाडेकरू काढून टाकल्यावर Property चे occupied count (-1) कमी करणे
+  // 5. DELETE TENANT
   async remove(id: string): Promise<{ success: boolean; message: string }> {
     const tenant = await this.tenantModel.findById(id).exec();
+
     if (!tenant) {
       throw new NotFoundException(`Tenant with ID ${id} not found`);
     }
 
+    // Delete tenant
     await this.tenantModel.findByIdAndDelete(id).exec();
 
-    // जर तो active भाडेकरू होता, तर occupied count -1 करणे
-    if (tenant.status === 'active' && tenant.propertyName) {
+    // Delete associated tenant user account
+    if (tenant.userId) {
+      await this.userModel.findByIdAndDelete(tenant.userId).exec();
+    } else if (tenant.email) {
+      await this.userModel
+        .deleteOne({
+          email: tenant.email.toLowerCase().trim(),
+          role: 'tenant',
+        })
+        .exec();
+    }
+
+    // Decrease occupancy only if tenant was occupying
+    if (tenant.propertyName && this.isOccupying(tenant)) {
       await this.incrementPropertyOccupied(tenant.propertyName, -1);
     }
 
-    return { success: true, message: 'Tenant deleted successfully' };
+    return {
+      success: true,
+      message: 'Tenant deleted successfully',
+    };
   }
 
-  // Helper method: Property चा Occupancy count वाढवणे / कमी करणे
-  private async incrementPropertyOccupied(propertyName: string, delta: number) {
-    try {
-      const property = await this.propertyModel.findOne({ name: propertyName }).exec();
-      if (property) {
-        const newOccupied = Math.max(0, Math.min(property.units, (property.occupied || 0) + delta));
-        const vacant = property.units - newOccupied;
-        const newStatus = vacant <= 0 ? 'Fully Leased' : `${vacant} Vacant`;
-
-        await this.propertyModel
-          .findByIdAndUpdate(property._id, {
-            occupied: newOccupied,
-            status: newStatus,
-          })
-          .exec();
-
-        this.logger.log(
-          `Updated property "${propertyName}" occupied units: ${property.occupied} -> ${newOccupied}`,
-        );
-      }
-    } catch (err) {
-      this.logger.warn(`Could not update property units: ${(err as Error).message}`);
+  // 6. PROPERTY OCCUPANCY HELPER
+  private async incrementPropertyOccupied(
+    propertyName: string,
+    delta: number,
+  ): Promise<void> {
+    if (!propertyName || delta === 0) {
+      return;
     }
+
+    try {
+      const property = await this.propertyModel
+        .findOne({ name: propertyName })
+        .exec();
+
+      if (!property) {
+        this.logger.warn(`Property "${propertyName}" not found`);
+        return;
+      }
+
+      const totalUnits = Number(property.units) || 0;
+      const currentOccupied = Number(property.occupied) || 0;
+
+      const newOccupied = Math.max(
+        0,
+        Math.min(totalUnits, currentOccupied + delta),
+      );
+
+      const vacant = totalUnits - newOccupied;
+
+      const newStatus = vacant <= 0 ? 'Fully Leased' : `${vacant} Vacant`;
+
+      await this.propertyModel
+        .findByIdAndUpdate(
+          property._id,
+          {
+            $set: {
+              occupied: newOccupied,
+              status: newStatus,
+            },
+          },
+          { runValidators: true },
+        )
+        .exec();
+
+      this.logger.log(
+        `Property "${propertyName}": Occupied ${currentOccupied} -> ${newOccupied}`,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      this.logger.error(`Could not update property occupancy: ${message}`);
+    }
+  }
+
+  // 7. GET TENANT REQUESTS
+  async findRequests() {
+    return this.tenantModel
+      .find({
+        approvalStatus: {
+          $in: ['pending', 'rejected'],
+        },
+      })
+      .sort({ createdAt: -1 })
+      .lean()
+      .exec();
+  }
+
+  // 8. APPROVE TENANT
+  async approve(id: string): Promise<Tenant> {
+    const tenant = await this.tenantModel.findById(id).exec();
+
+    if (!tenant) {
+      throw new NotFoundException(`Tenant with ID ${id} not found`);
+    }
+
+    // Prevent duplicate approval
+    const wasOccupying = this.isOccupying(tenant);
+
+    tenant.approvalStatus = 'approved';
+    tenant.status = 'active';
+    tenant.rejectionReason = '';
+
+    await tenant.save();
+
+    // Activate tenant login account
+    if (tenant.userId) {
+      await this.userModel
+        .findByIdAndUpdate(tenant.userId, { $set: { isActive: true } })
+        .exec();
+    } else if (tenant.email) {
+      await this.userModel
+        .findOneAndUpdate(
+          {
+            email: tenant.email.toLowerCase().trim(),
+            role: 'tenant',
+          },
+          { $set: { isActive: true } },
+        )
+        .exec();
+    }
+
+    // Increase occupancy only if tenant was not already occupying
+    if (!wasOccupying && tenant.propertyName) {
+      await this.incrementPropertyOccupied(tenant.propertyName, 1);
+    }
+
+    return tenant;
+  }
+
+  // 9. REJECT TENANT
+  async reject(id: string, reason?: string): Promise<Tenant> {
+    const tenant = await this.tenantModel.findById(id).exec();
+
+    if (!tenant) {
+      throw new NotFoundException(`Tenant with ID ${id} not found`);
+    }
+
+    const wasOccupying = this.isOccupying(tenant);
+
+    tenant.approvalStatus = 'rejected';
+    tenant.status = 'inactive';
+
+    tenant.rejectionReason = reason?.trim() || 'Rejected by admin';
+
+    await tenant.save();
+
+    // Disable tenant login account
+    if (tenant.userId) {
+      await this.userModel
+        .findByIdAndUpdate(tenant.userId, { $set: { isActive: false } })
+        .exec();
+    } else if (tenant.email) {
+      await this.userModel
+        .findOneAndUpdate(
+          {
+            email: tenant.email.toLowerCase().trim(),
+            role: 'tenant',
+          },
+          { $set: { isActive: false } },
+        )
+        .exec();
+    }
+
+    // Decrease occupancy if tenant was occupying
+    if (wasOccupying && tenant.propertyName) {
+      await this.incrementPropertyOccupied(tenant.propertyName, -1);
+    }
+
+    return tenant;
   }
 }

@@ -1,3 +1,4 @@
+// ही फाइल settings.service.spec.ts साठी Unit Tests (स्वयंचलित चाचण्या) चालवते.
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { Settings } from './schemas/settings.schema.js';
@@ -65,6 +66,6 @@ describe('SettingsService', () => {
       expect.objectContaining({ upsert: true, new: true }),
     );
     expect(result?.banking).toEqual(banking);
-    expect((result as any)?.company?.companyName).toBe('');
+    expect((result as { company?: { companyName?: string } })?.company?.companyName).toBe('');
   });
 });

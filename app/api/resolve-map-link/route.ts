@@ -1,3 +1,4 @@
+// ही Frontend (Next.js) मधील सहाय्यक/कॉन्फिगरेशन फाइल आहे.
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {

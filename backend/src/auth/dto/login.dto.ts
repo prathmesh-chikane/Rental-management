@@ -1,4 +1,6 @@
+// ही DTO / Validation फाइल आहे: Frontend कडून येणारा डेटा बरोबर आहे का ते तपासते.
 
+// LoginDto: Login करताना येणारा email आणि password (किमान 6 अक्षरे) तपासण्यासाठी वापरला जातो.
 import {
     IsEmail,
     IsNotEmpty,
@@ -15,6 +17,6 @@ export class LoginDto {
     // Password validation
     @IsString()
     @IsNotEmpty()
-    @MinLength(8)
+    @MinLength(6)
     password: string;
 }

@@ -1,3 +1,5 @@
+// ही फाइल Frontend (Next.js) आणि Backend (NestJS) यांच्यात संवाद साधण्यासाठी वापरली जाते.
+// प्रत्येक API request सोबत localStorage मधील JWT access_token आपोआप पाठवला जातो.
 // /**
 //  * @file api-client.ts
 //  * @description Centralized HTTP client for communicating between Next.js frontend and NestJS backend.
@@ -13,6 +15,8 @@
 //   [key: string]: unknown;
 // }
 
+// ही फाइल Frontend (Next.js) आणि Backend (NestJS) यांच्यात संवाद साधण्यासाठी वापरली जाते.
+// प्रत्येक API request सोबत localStorage मधील JWT access_token आपोआप पाठवला जातो.
 // /**
 //  * Universal fetch wrapper for backend API endpoints
 //  * @param method HTTP Method ("GET" | "POST" | "PUT" | "DELETE" | "PATCH")
@@ -92,6 +96,8 @@
 //   delete: <T = unknown>(endpoint: string, headers?: Record<string, string>) =>
 //     apiRequest<T>("DELETE", endpoint, undefined, headers),
 // };
+
+//  -----------------------------------------------------------------------
 
 /**
  * @file api-client.ts

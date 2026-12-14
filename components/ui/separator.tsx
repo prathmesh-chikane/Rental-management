@@ -1,3 +1,4 @@
+// हा पुन्हा वापरता येणारा (Reusable) UI Component आहे.
 "use client"
 
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator"

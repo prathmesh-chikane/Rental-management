@@ -1,9 +1,8 @@
+// ही NestJS Service फाइल आहे: मुख्य Business Logic आणि MongoDB (Mongoose) सोबत डेटा व्यवहार येथे होतात.
 
 import {
   Injectable,
   NotFoundException,
-  OnModuleInit,
-  Logger,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -12,47 +11,11 @@ import { CreateLeaseDto } from './dto/create-lease.dto.js';
 import { UpdateLeaseDto } from './dto/update-lease.dto.js';
 
 @Injectable()
-export class LeasesService implements OnModuleInit {
-  private readonly logger = new Logger(LeasesService.name);
-
+export class LeasesService {
   constructor(
     @InjectModel(Lease.name)
     private readonly leaseModel: Model<LeaseDocument>,
   ) { }
-
-  async onModuleInit() {
-    try {
-      const count = await this.leaseModel.countDocuments().exec();
-
-      if (count === 0) {
-        this.logger.log('No leases found in DB. Seeding initial leases...');
-        await this.seedDefaults();
-      }
-    } catch (err) {
-      this.logger.warn(
-        `Could not seed leases: ${(err as Error).message}`,
-      );
-    }
-  }
-
-  async seedDefaults() {
-    const defaults: Partial<Lease>[] = [
-      {
-        leaseNumber: 'LSE-2026-081',
-        tenantName: 'Vikram Joshi',
-        propertyName: 'Greenfield Heights',
-        unit: 'Flat 204',
-        startDate: '2025-11-01',
-        endDate: '2027-10-31',
-        monthlyRent: 42000,
-        deposit: 126000,
-        rentDueDay: 5,
-        status: 'Active',
-      },
-    ];
-
-    return this.leaseModel.insertMany(defaults);
-  }
 
   // 1. Get all leases and calculate status
   async findAll(): Promise<Lease[]> {

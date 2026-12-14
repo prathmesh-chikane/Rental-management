@@ -1,3 +1,4 @@
+// ही DTO / Validation फाइल आहे: Frontend कडून येणारा डेटा बरोबर आहे का ते तपासते.
 import { Type } from 'class-transformer';
 import {
   IsBoolean,

@@ -1,4 +1,5 @@
 "use client";
+// हे Next.js App Router पेज आहे: संबंधित URL वर UI दाखवते आणि API मधून डेटा आणते.
 
 // SETTINGS PAGE
 // Tab 1: Company profile  -> GET / PATCH /settings
@@ -387,15 +388,17 @@ function PasswordForm(props: { onChangePassword: (values: PasswordValues) => Pro
 
   // Read the logged-in user's email from localStorage
   useEffect(() => {
-    try {
-      const storedUser = localStorage.getItem("user");
-      if (!storedUser) return;
+    void Promise.resolve().then(() => {
+      try {
+        const storedUser = localStorage.getItem("user");
+        if (!storedUser) return;
 
-      const user = JSON.parse(storedUser) as { email?: string };
-      setEmail(typeof user.email === "string" ? user.email : "");
-    } catch {
-      setEmail("");
-    }
+        const user = JSON.parse(storedUser) as { email?: string };
+        setEmail(typeof user.email === "string" ? user.email : "");
+      } catch {
+        setEmail("");
+      }
+    });
   }, []);
 
   const {

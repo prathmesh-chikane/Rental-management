@@ -1,3 +1,4 @@
+// हा NestJS Controller आहे: API routes (@Get, @Post, @Patch, @Delete) हाताळतो आणि Service ला कॉल करतो.
 import {
   Controller,
   Get,
@@ -18,11 +19,10 @@ import { UpdateLeaseDto } from './dto/update-lease.dto.js';
 //
 // Routes:
 // 1. GET    /trishul/leases       -> सर्व करार मिळवणे
-// 2. POST   /trishul/leases/seed  -> डिफॉल्ट करार सीड करणे
-// 3. GET    /trishul/leases/:id   -> विशिष्ट करार पाहणे
-// 4. POST   /trishul/leases       -> नवीन करार तयार करणे
-// 5. PUT    /trishul/leases/:id   -> करार अपडेट करणे
-// 6. DELETE /trishul/leases/:id   -> करार हटवणे
+// 2. GET    /trishul/leases/:id   -> विशिष्ट करार पाहणे
+// 3. POST   /trishul/leases       -> नवीन करार तयार करणे
+// 4. PUT    /trishul/leases/:id   -> करार अपडेट करणे
+// 5. DELETE /trishul/leases/:id   -> करार हटवणे
 // =============================================================================
 
 @Controller('leases')
@@ -32,12 +32,6 @@ export class LeasesController {
   @Get()
   async findAll() {
     return this.leasesService.findAll();
-  }
-
-  @Post('seed')
-  @HttpCode(HttpStatus.OK)
-  async seed() {
-    return this.leasesService.seedDefaults();
   }
 
   @Get(':id')

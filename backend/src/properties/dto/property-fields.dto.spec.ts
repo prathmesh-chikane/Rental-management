@@ -1,3 +1,4 @@
+// ही फाइल property-fields.dto.spec.ts साठी Unit Tests (स्वयंचलित चाचण्या) चालवते.
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { CreatePropertyDto } from './create-property.dto.js';

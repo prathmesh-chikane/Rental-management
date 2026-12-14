@@ -1,3 +1,4 @@
+// हे Next.js Layout आहे: या फोल्डरमधील सर्व पानांसाठी समान रचना (Sidebar/Header/Wrapper) पुरवते.
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";

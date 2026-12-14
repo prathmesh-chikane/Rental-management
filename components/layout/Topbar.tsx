@@ -1,4 +1,5 @@
 "use client";
+// हा React Component आहे: UI चा विशिष्ट भाग (Form, Modal, Layout, Chart इ.) दाखवतो.
 
 import {
   Bell,

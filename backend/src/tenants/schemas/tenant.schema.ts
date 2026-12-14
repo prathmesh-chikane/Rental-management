@@ -1,3 +1,4 @@
+// ही MongoDB (Mongoose) Schema फाइल आहे: Database मधील Collection ची रचना ठरवते.
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 
@@ -50,6 +51,18 @@ export class Tenant {
 
   @Prop({ default: 'active', enum: ['active', 'inactive'] })
   status: string;
+
+  @Prop({ default: 'approved', enum: ['pending', 'approved', 'rejected'] })
+  approvalStatus: string;
+
+  @Prop({ default: '' })
+  rejectionReason: string;
+
+  @Prop({ default: '' })
+  userId: string;
+
+  @Prop({ default: '', index: true })
+  ownerId?: string;
 
   @Prop({ default: '' })
   notes: string;

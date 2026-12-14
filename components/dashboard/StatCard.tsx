@@ -1,3 +1,4 @@
+// हा React Component आहे: UI चा विशिष्ट भाग (Form, Modal, Layout, Chart इ.) दाखवतो.
 /**
  * @file StatCard.tsx
  * @description Ultra-Premium Key Performance Indicator (KPI) Metric Card.

@@ -1,3 +1,4 @@
+// ही Frontend (Next.js) मधील सहाय्यक/कॉन्फिगरेशन फाइल आहे.
 // =============================================================================
 // app/(admin)/properties/property-schema.ts
 // Zod validation for the 3 data-entry steps of the Property form.

@@ -1,4 +1,5 @@
 "use client";
+// हे Next.js App Router पेज आहे: संबंधित URL वर UI दाखवते आणि API मधून डेटा आणते.
 import { useCallback, useEffect, useState } from "react";
 import { api } from '@/lib/api-client';
 import {

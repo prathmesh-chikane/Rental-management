@@ -1,3 +1,4 @@
+// ही Frontend (Next.js) मधील सहाय्यक/कॉन्फिगरेशन फाइल आहे.
 // =============================================================================
 // PropertyTable.tsx
 // High-contrast, clean, and professional Table view for properties.

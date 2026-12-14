@@ -1,3 +1,4 @@
+// हा पुन्हा वापरता येणारा (Reusable) UI Component आहे.
 import * as React from "react"
 import { Input as InputPrimitive } from "@base-ui/react/input"
 import { cn } from "cn"

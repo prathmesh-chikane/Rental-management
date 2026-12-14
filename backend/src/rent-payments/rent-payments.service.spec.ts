@@ -1,3 +1,4 @@
+// ही फाइल rent-payments.service.spec.ts साठी Unit Tests (स्वयंचलित चाचण्या) चालवते.
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { RentPayment } from './schemas/rent-payment.schema.js';

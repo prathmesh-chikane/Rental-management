@@ -1,3 +1,4 @@
+// हा पुन्हा वापरता येणारा (Reusable) UI Component आहे.
 "use client"
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"

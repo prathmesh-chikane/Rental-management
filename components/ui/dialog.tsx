@@ -1,4 +1,5 @@
 "use client";
+// हा पुन्हा वापरता येणारा (Reusable) UI Component आहे.
 
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";

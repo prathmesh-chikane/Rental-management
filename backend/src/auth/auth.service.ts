@@ -1,3 +1,4 @@
+// ही NestJS Service फाइल आहे: मुख्य Business Logic आणि MongoDB (Mongoose) सोबत डेटा व्यवहार येथे होतात.
 import {
   BadRequestException,
   Injectable,
@@ -19,6 +20,8 @@ import {
   Organization,
   OrganizationDocument,
 } from '../organizations/schemas/organization.schema.js';
+import { Tenant, TenantDocument } from '../tenants/schemas/tenant.schema.js';
+import { Property, PropertyDocument } from '../properties/schemas/property.schema.js';
 
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterAdminDto } from './dto/register-admin.dto.js';
@@ -33,16 +36,21 @@ export class AuthService {
     @InjectModel(Organization.name)
     private readonly organizationModel: Model<OrganizationDocument>,
 
+    @InjectModel(Tenant.name)
+    private readonly tenantModel: Model<TenantDocument>,
+    @InjectModel(Property.name)
+    private readonly propertyModel: Model<PropertyDocument>,
+
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-  ) {}
+  ) { }
 
   async registerAdmin(
     registerAdminDto: RegisterAdminDto,
     registrationCode?: string,
   ) {
     const configuredCode = this.configService.get<string>(
-      'pvdPv366vcvHS50bgtfsdgmslkER',
+      'ADMIN_REGISTRATION_CODE',
     );
     if (!configuredCode) {
       throw new ServiceUnavailableException(
@@ -276,5 +284,60 @@ export class AuthService {
     await user.save();
 
     return { success: true, message: 'Password updated successfully' };
+  }
+
+  async registerTenant(body: {
+    name: string;
+    email: string;
+    password: string;
+    phone: string;
+    propertyName?: string;
+    unit?: string;
+    wing?: string;
+    aadhaarNumber?: string;
+    emergencyContact?: string;
+    notes?: string;
+  }) {
+    const email = body.email.toLowerCase().trim();
+    const existingUser = await this.userModel.findOne({ email }).exec();
+    if (existingUser) {
+      throw new ConflictException('Email already exists');
+    }
+
+    const hashedPassword = await bcrypt.hash(body.password, 12);
+    const user = await this.userModel.create({
+      name: body.name.trim(),
+      email,
+      password: hashedPassword,
+      role: 'tenant',
+      organizationId: null,
+      isActive: false, // Pending admin approval
+    });
+
+    const propName = body.propertyName?.trim() || 'Greenfield Heights';
+    const matchedProp = await this.propertyModel.findOne({ name: propName }).exec();
+    const ownerId = matchedProp?.ownerId || '';
+
+    const tenant = await this.tenantModel.create({
+      name: body.name.trim(),
+      email,
+      phone: body.phone.trim(),
+      emergencyContact: body.emergencyContact?.trim() || '',
+      propertyName: propName,
+      unit: body.unit?.trim() || 'Flat 101',
+      wing: body.wing?.trim() || '',
+      aadhaarNumber: body.aadhaarNumber?.trim() || '',
+      notes: body.notes?.trim() || '',
+      status: 'inactive',
+      approvalStatus: 'pending',
+      userId: String(user._id),
+      ownerId,
+    });
+
+    return {
+      message: 'Registration submitted. Waiting for admin approval.',
+      status: 'pending',
+      tenantId: String(tenant._id),
+    };
   }
 }

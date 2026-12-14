@@ -1,3 +1,4 @@
+// ही फाइल organizations.service.spec.ts साठी Unit Tests (स्वयंचलित चाचण्या) चालवते.
 import { Test, TestingModule } from '@nestjs/testing';
 import { OrganizationsService } from './organizations.service.js';
 import { getModelToken } from '@nestjs/mongoose';

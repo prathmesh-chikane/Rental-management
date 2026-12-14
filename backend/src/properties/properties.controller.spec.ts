@@ -1,3 +1,4 @@
+// ही फाइल properties.controller.spec.ts साठी Unit Tests (स्वयंचलित चाचण्या) चालवते.
 import { Test, TestingModule } from '@nestjs/testing';
 import { PropertiesController } from './properties.controller.js';
 import { PropertiesService } from './properties.service.js';

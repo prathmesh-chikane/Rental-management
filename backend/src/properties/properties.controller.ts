@@ -1,3 +1,4 @@
+// हा NestJS Controller आहे: API routes (@Get, @Post, @Patch, @Delete) हाताळतो आणि Service ला कॉल करतो.
 import {
   Controller,
   Get,
@@ -9,19 +10,38 @@ import {
   Delete,
   HttpCode,
   HttpStatus,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { PropertiesService } from './properties.service.js';
 import { CreatePropertyDto } from './dto/create-property.dto.js';
 import { UpdatePropertyDto } from './dto/update-property.dto.js';
 
 @Controller('properties')
 export class PropertiesController {
-  constructor(private readonly propertiesService: PropertiesService) {}
+  constructor(
+    private readonly propertiesService: PropertiesService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   // 1. सर्व Properties मिळवणे: GET /trishul/properties
   @Get()
-  async findAll() {
-    return this.propertiesService.findAll();
+  async findAll(@Req() req: { headers?: { authorization?: string } }) {
+    let ownerId: string | undefined;
+    const auth = req.headers?.authorization;
+    if (auth?.startsWith('Bearer ')) {
+      try {
+        const payload = await this.jwtService.verifyAsync<{ sub?: string; role?: string }>(auth.slice(7));
+        if (payload.role === 'admin' && payload.sub) {
+          ownerId = payload.sub;
+        }
+      } catch {
+        // ignore invalid/expired token on public read
+      }
+    }
+    return this.propertiesService.findAll(ownerId);
   }
 
   // 2. Demo data database मध्ये seed करणे: POST /trishul/properties/seed
@@ -38,10 +58,17 @@ export class PropertiesController {
   }
 
   // 4. नवीन Property तयार करणे: POST /trishul/properties
+  @UseGuards(JwtAuthGuard)
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async create(@Body() createPropertyDto: CreatePropertyDto) {
-    return this.propertiesService.create(createPropertyDto);
+  async create(
+    @Body() createPropertyDto: CreatePropertyDto,
+    @Req() req: { user?: { sub?: string } },
+  ) {
+    return this.propertiesService.create({
+      ...createPropertyDto,
+      ...(req.user?.sub ? { ownerId: req.user.sub } : {}),
+    } as CreatePropertyDto);
   }
 
   // 5. Property अपडेट करणे: PUT किंवा PATCH /trishul/properties/:id

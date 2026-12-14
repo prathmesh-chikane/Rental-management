@@ -1,7 +1,9 @@
+// ही NestJS Service फाइल आहे: मुख्य Business Logic आणि MongoDB (Mongoose) सोबत डेटा व्यवहार येथे होतात.
 import { Injectable, NotFoundException, OnModuleInit, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Property, PropertyDocument } from './schemas/property.schema.js';
+import { Tenant, TenantDocument } from '../tenants/schemas/tenant.schema.js';
 import { CreatePropertyDto } from './dto/create-property.dto.js';
 import { UpdatePropertyDto } from './dto/update-property.dto.js';
 
@@ -12,50 +14,39 @@ export class PropertiesService implements OnModuleInit {
   constructor(
     @InjectModel(Property.name)
     private readonly propertyModel: Model<PropertyDocument>,
+    @InjectModel(Tenant.name)
+    private readonly tenantModel: Model<TenantDocument>,
   ) { }
 
-  // Backend start झाल्यावर जर Database मध्ये एकही Property नसेल तर Demo Properties auto-seed करणे
+  // Backend start झाल्यावर आपोआप mock/demo properties seed करणे बंद केले आहे
   async onModuleInit() {
-    try {
-      const count = await this.propertyModel.countDocuments().exec();
-      if (count === 0) {
-        this.logger.log('Database empty! Seeding initial properties...');
-        await this.seedDefaults();
-      }
-    } catch (err) {
-      this.logger.warn(`Could not seed initial properties: ${(err as Error).message}`);
-    }
+    // No auto-seeding of mock data
   }
 
-  // सुरुवातीचा Portfolio Data Database मध्ये सेव्ह करणे
+  // Demo data seeding बंद केले आहे
   async seedDefaults() {
-    const defaults = [
-      {
-        name: 'shree heights',
-        location: 'nerul, navi mumbai',
-        type: 'Luxury Residential',
-        units: 4,
-        occupied: 2,
-        rent: 110000,
-        monthlyRevenue: 110000,
-        status: '2 Vacant',
-        image: 'https://i0.wp.com/goelgangadevelopments.com/wp-content/uploads/2019/10/Image-1-1.jpg?fit=742%2C494&ssl=1',
-        tags: ['Sea View', 'Smart Home', 'Private Elevator'],
-      },
-    ];
-
-    const inserted = await this.propertyModel.insertMany(defaults);
-    this.logger.log(`Successfully seeded ${inserted.length} properties into MongoDB!`);
-    return inserted;
+    return [];
   }
 
-  // 1. सर्व Properties MongoDB मधून आणा
-  async findAll(): Promise<PropertyDocument[]> {
+  // 1. सर्व Properties MongoDB मधून आणा (Admin साठी फक्त स्वतःच्या)
+  async findAll(ownerId?: string): Promise<PropertyDocument[]> {
     try {
+      const filter = ownerId ? { ownerId } : {};
       const list = await this.propertyModel
-        .find()
+        .find(filter)
         .sort({ createdAt: -1 })
         .exec();
+
+      // खऱ्या active tenants वरून प्रत्येक property चा occupied count मोजा
+      const activeCounts = await this.tenantModel.aggregate<{ _id: string; count: number }>([
+        { $match: { status: 'active' } },
+        { $group: { _id: '$propertyName', count: { $sum: 1 } } },
+      ]);
+      const countMap = new Map(activeCounts.map((c) => [c._id, c.count]));
+      for (const prop of list) {
+        const realOccupied = countMap.get(prop.name) ?? 0;
+        prop.occupied = Math.min(prop.units || 0, realOccupied);
+      }
 
       this.logger.log(`🔍 Fetched ${list.length} properties from MongoDB.`);
       return list;

@@ -1,3 +1,4 @@
+// हा NestJS Module आहे: Controller, Service आणि Database Schema यांना एकत्र जोडतो.
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';

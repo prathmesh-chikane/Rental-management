@@ -1,3 +1,4 @@
+// हा पुन्हा वापरता येणारा (Reusable) UI Component आहे.
 "use client"
 
 import { useTheme } from "next-themes"

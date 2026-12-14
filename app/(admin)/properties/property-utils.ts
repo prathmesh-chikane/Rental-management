@@ -1,3 +1,4 @@
+// ही Frontend (Next.js) मधील सहाय्यक/कॉन्फिगरेशन फाइल आहे.
 // =============================================================================
 // property-utils.ts
 // Shared types and small helper functions used by the Properties page.
@@ -32,7 +33,7 @@ export interface Property {
     rating?: number; // optional star rating
     image?: string; // optional photo link
     tags: string[]; // e.g. ["Pool", "Gym"]
-    status: string; // "Fully Leased" or "3 Vacant" (worked out from units and occupied)
+    status: string; // "Fully Occupied" or "3 Vacant" (worked out from units and occupied)
     constructionYear?: number;
     reraNumber?: string;
     landmark?: string;
@@ -85,10 +86,10 @@ export function isLocal(id: string): boolean {
     return id.startsWith("local-");
 }
 
-// The text saved in the `status` field: "Fully Leased" or "3 Vacant".
+// The text saved in the `status` field: "Fully Occupied" or "3 Vacant".
 export function statusFor(units: number, occupied: number): string {
     const vacant = units - occupied;
-    if (vacant <= 0) return "Fully Leased";
+    if (vacant <= 0) return "Fully Occupied";
     return `${vacant} Vacant`;
 }
 
@@ -111,9 +112,9 @@ export function getOccupancyPercent(property: Property): number {
 }
 
 // The status label shown on the coloured badge.
-export function getStatus(property: Property): "Fully Leased" | "Has Vacancies" | "Vacant" {
+export function getStatus(property: Property): "Fully Occupied" | "Has Vacancies" | "Vacant" {
     if (property.units <= 0 || property.occupied === 0) return "Vacant";
-    if (property.occupied >= property.units) return "Fully Leased";
+    if (property.occupied >= property.units) return "Fully Occupied";
     return "Has Vacancies";
 }
 

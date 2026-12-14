@@ -1,3 +1,4 @@
+// हा NestJS Controller आहे: API routes (@Get, @Post, @Patch, @Delete) हाताळतो आणि Service ला कॉल करतो.
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { CurrentOrganizationId } from '../tenants/current-organization-id.decorator.js';
 import { AssignUnitDto } from './dto/assign-unit.dto.js';

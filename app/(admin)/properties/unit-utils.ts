@@ -1,3 +1,4 @@
+// ही Frontend (Next.js) मधील सहाय्यक/कॉन्फिगरेशन फाइल आहे.
 // =============================================================================
 // app/(admin)/properties/unit-utils.ts
 // Helpers for the individual units (flats / shops) of a property: A-101, A-102, B-101 ...

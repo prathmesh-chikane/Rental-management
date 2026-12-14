@@ -1,3 +1,4 @@
+// हा पुन्हा वापरता येणारा (Reusable) UI Component आहे.
 "use client"
 
 import { Radio as RadioPrimitive } from "@base-ui/react/radio"

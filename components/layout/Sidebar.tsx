@@ -1,4 +1,5 @@
 "use client";
+// हा React Component आहे: UI चा विशिष्ट भाग (Form, Modal, Layout, Chart इ.) दाखवतो.
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -6,6 +7,8 @@ import Image from "next/image";
 import {
   House,
   Building2,
+  Shield,
+  UserCheck,
   UsersRound,
   FileText,
   // ClipboardPlus,
@@ -46,6 +49,8 @@ const menuGroups = [
     items: [
       { name: "Properties & Units", href: "/properties", icon: Building2 },
       { name: "Tenants", href: "/tenants", icon: UsersRound },
+      { name: "Tenant Requests", href: "/tenant-requests", icon: UserCheck },
+      { name: "Admins", href: "/admins", icon: Shield },
       { name: "Leases", href: "/leases", icon: FileText },
       { name: "Maintenance", href: "/maintenance", icon: Wrench },
       { name: "Documents", href: "/documents", icon: FolderOpen },

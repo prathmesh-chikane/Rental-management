@@ -1,3 +1,4 @@
+// हा NestJS Module आहे: Controller, Service आणि Database Schema यांना एकत्र जोडतो.
 
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -9,6 +10,8 @@ import {
   Organization,
   OrganizationSchema,
 } from '../organizations/schemas/organization.schema.js';
+import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema.js';
+import { Property, PropertySchema } from '../properties/schemas/property.schema.js';
 import { AuthService } from './auth.service.js';
 import { AuthController } from './auth.controller.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
@@ -23,6 +26,14 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
       {
         name: Organization.name,
         schema: OrganizationSchema,
+      },
+      {
+        name: Tenant.name,
+        schema: TenantSchema,
+      },
+      {
+        name: Property.name,
+        schema: PropertySchema,
       },
     ]),
 

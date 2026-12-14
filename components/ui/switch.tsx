@@ -1,3 +1,4 @@
+// हा पुन्हा वापरता येणारा (Reusable) UI Component आहे.
 "use client"
 
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch"

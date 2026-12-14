@@ -1,3 +1,4 @@
+// ही DTO / Validation फाइल आहे: Frontend कडून येणारा डेटा बरोबर आहे का ते तपासते.
 // नवीन ticket तयार करताना validation.
     import { z } from 'zod';
 export const createMaintenanceSchema = z.object({

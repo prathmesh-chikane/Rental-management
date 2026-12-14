@@ -1,3 +1,4 @@
+// हा पुन्हा वापरता येणारा (Reusable) UI Component आहे.
 "use client"
 
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress"
