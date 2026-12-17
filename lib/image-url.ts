@@ -1,7 +1,9 @@
 const FILE_BASE = (
   process.env.NEXT_PUBLIC_FILE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:3001/trishul"
+  (process.env.NODE_ENV === "production"
+    ? "https://rental-management-qg5f.onrender.com/trishul"
+    : "http://localhost:3001/trishul")
 )
   .replace(/\/trishul\/?$/, "")
   .replace(/\/+$/, "");

@@ -4,7 +4,10 @@
  */
 
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/trishul"
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === "production"
+    ? "https://rental-management-qg5f.onrender.com/trishul"
+    : "http://localhost:3001/trishul")
 ).replace(/\/+$/, "");
 
 export interface ApiResponse<T = unknown> {
