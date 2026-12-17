@@ -86,8 +86,8 @@ type Props = {
     editing: Property | null;
     saving: boolean;
     serverError: string;
-    onSave: (payload: PropertyPayload, units: UnitPayload[]) => void;
-    onClose: () => void;
+    onSaveAction: (payload: PropertyPayload, units: UnitPayload[]) => void;
+    onCloseAction: () => void;
 };
 
 type ErrorMap = Record<string, string | undefined>;
@@ -186,7 +186,7 @@ function ReviewCard(props: { title: string; children: ReactNode }) {
 // MAIN COMPONENT
 // =============================================================================
 
-export default function PropertyForm({ editing, saving, serverError, onSave, onClose }: Props) {
+export default function PropertyForm({ editing, saving, serverError, onSaveAction, onCloseAction }: Props) {
     const { isMobile, state: sidebarState } = useSidebar();
     const [step, setStep] = useState(1);
     const [form, setForm] = useState<FormState>(editing ? toForm(editing) : EMPTY_FORM);
@@ -522,7 +522,13 @@ export default function PropertyForm({ editing, saving, serverError, onSave, onC
             depositAmount: u.depositAmount,
             status: storedStatus(u.status),
         }));
-        onSave({ ...toPayload(form), ...extraToPayload(extra) }, unitsToSend);
+        onSaveAction(
+            {
+                ...toPayload(form),
+                ...extraToPayload(extra),
+            },
+            unitsToSend
+        );
     }
 
     // ---------- Styles & derived values ----------
@@ -569,7 +575,7 @@ export default function PropertyForm({ editing, saving, serverError, onSave, onC
         <Dialog
             open
             onOpenChange={(open) => {
-                if (!open && !saving) onClose();
+                if (!open && !saving) onCloseAction();
             }}
         >
             <DialogContent
@@ -1205,6 +1211,91 @@ export default function PropertyForm({ editing, saving, serverError, onSave, onC
                                 )}
                             </Field>
 
+                            {/* Floor Plan Image Upload */}
+                            <Field id="floorPlanPhoto" label="Floor Plan Image" hint="Optional">
+                                <div className="space-y-2">
+                                    <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 hover:border-indigo-400 hover:bg-indigo-50/40">
+                                        <span>
+                                            {form.floorPlanImage
+                                                ? "Change Floor Plan Image"
+                                                : "Upload Floor Plan Image (JPG, PNG, WebP)"}
+                                        </span>
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            className="hidden"
+                                            onChange={(e) => {
+                                                const file = e.target.files?.[0];
+                                                if (!file || !file.type.startsWith("image/")) return;
+                                                const reader = new FileReader();
+                                                reader.onload = () => {
+                                                    if (typeof reader.result === "string") {
+                                                        setForm((prev) => ({ ...prev, floorPlanImage: reader.result as string }));
+                                                    }
+                                                };
+                                                reader.readAsDataURL(file);
+                                            }}
+                                        />
+                                    </label>
+                                    {form.floorPlanImage && (
+                                        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-2">
+                                            <span className="text-xs font-medium text-emerald-700">Floor plan image ready</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setForm((prev) => ({ ...prev, floorPlanImage: "" }))}
+                                                className="text-xs font-semibold text-red-600 hover:underline"
+                                            >
+                                                Remove
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            </Field>
+
+                            {/* Room Images Upload (Living, Kitchen, Bath, Bedroom, Balcony) */}
+                            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+                                <p className="text-xs font-semibold text-slate-700">Room Photos (Optional)</p>
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    {(["living", "kitchen", "bath", "bedroom", "balcony"] as const).map((roomKey) => {
+                                        const roomImages = form.roomImages || {};
+                                        const hasImage = Boolean(roomImages[roomKey]);
+                                        return (
+                                            <label
+                                                key={roomKey}
+                                                className="flex cursor-pointer items-center justify-between rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-xs text-slate-600 hover:border-indigo-400"
+                                            >
+                                                <span className="capitalize font-medium">{roomKey}</span>
+                                                <span className={hasImage ? "text-emerald-600 font-semibold" : "text-slate-400"}>
+                                                    {hasImage ? "Uploaded ✓" : "Upload"}
+                                                </span>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    className="hidden"
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0];
+                                                        if (!file || !file.type.startsWith("image/")) return;
+                                                        const reader = new FileReader();
+                                                        reader.onload = () => {
+                                                            if (typeof reader.result === "string") {
+                                                                setForm((prev) => ({
+                                                                    ...prev,
+                                                                    roomImages: {
+                                                                        ...(prev.roomImages || {}),
+                                                                        [roomKey]: reader.result as string,
+                                                                    },
+                                                                }));
+                                                            }
+                                                        };
+                                                        reader.readAsDataURL(file);
+                                                    }}
+                                                />
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
                             {/* Contact */}
                             <div className="border-t border-slate-100 pt-4">
                                 <p className="mb-3 text-xs font-black uppercase tracking-wider text-indigo-700">
@@ -1386,7 +1477,7 @@ export default function PropertyForm({ editing, saving, serverError, onSave, onC
                         <Button
                             type="button"
                             variant="outline"
-                            onClick={onClose}
+                            onClick={onCloseAction}
                             disabled={saving}
                             className="h-10 cursor-pointer rounded-xl border border-slate-300 bg-white px-5 text-sm font-bold text-slate-700 hover:bg-slate-100"
                         >

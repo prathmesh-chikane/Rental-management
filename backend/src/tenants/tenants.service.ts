@@ -13,6 +13,17 @@ import {
 } from '../properties/schemas/property.schema.js';
 
 import { User, UserDocument } from '../users/schemas/user.schema.js';
+import { Lease, LeaseDocument } from '../leases/schemas/lease.schema.js';
+import { Invoice, InvoiceDocument } from '../invoices/schemas/invoice.schema.js';
+import {
+  RentPayment,
+  RentPaymentDocument,
+} from '../rent-payments/schemas/rent-payment.schema.js';
+import {
+  DocumentRecord,
+  DocumentRecordDocument,
+} from '../documents/schemas/document.schema.js';
+import { UnitsService } from '../Units/units.service.js';
 
 @Injectable()
 export class TenantsService {
@@ -27,6 +38,20 @@ export class TenantsService {
 
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
+
+    @InjectModel(Lease.name)
+    private readonly leaseModel: Model<LeaseDocument>,
+
+    @InjectModel(Invoice.name)
+    private readonly invoiceModel: Model<InvoiceDocument>,
+
+    @InjectModel(RentPayment.name)
+    private readonly rentPaymentModel: Model<RentPaymentDocument>,
+
+    @InjectModel(DocumentRecord.name)
+    private readonly documentModel: Model<DocumentRecordDocument>,
+
+    private readonly unitsService: UnitsService,
   ) {}
 
   // Check whether tenant should occupy a property unit
@@ -39,8 +64,8 @@ export class TenantsService {
   }
 
   // 1. GET ALL TENANTS
-  async findAll(ownerId?: string): Promise<Tenant[]> {
-    const filter = ownerId ? { ownerId } : {};
+  async findAll(ownerId?: string, userId?: string): Promise<Tenant[]> {
+    const filter = userId ? { userId } : ownerId ? { ownerId } : {};
 
     return this.tenantModel.find(filter).sort({ createdAt: -1 }).exec();
   }
@@ -128,10 +153,52 @@ export class TenantsService {
       throw new NotFoundException(`Tenant with ID ${id} not found`);
     }
 
-    // Delete tenant
+    const tenantName = this.exactMatch(tenant.name);
+    const propertyName = this.exactMatch(tenant.propertyName);
+    const unit = this.exactMatch(tenant.unit);
+    const tenantRecordFilter = {
+      tenantName,
+      propertyName,
+      unit,
+    };
+    const leaseFilter = {
+      $or: [{ tenantId: tenant._id }, tenantRecordFilter],
+    };
+    const relatedLeases = await this.leaseModel
+      .find(leaseFilter)
+      .select('_id')
+      .exec();
+    const relatedLeaseIds = relatedLeases.map((lease) => lease._id);
+
+    const [, , , , releasedUnits] = await Promise.all([
+      this.leaseModel.deleteMany(leaseFilter).exec(),
+      this.documentModel
+        .deleteMany({ tenantName, propertyName })
+        .exec(),
+      this.invoiceModel
+        .deleteMany({
+          $or: [
+            ...(relatedLeaseIds.length > 0
+              ? [{ leaseId: { $in: relatedLeaseIds } }]
+              : []),
+            tenantRecordFilter,
+            ...(tenant.email
+              ? [{ tenantEmail: this.exactMatch(tenant.email) }]
+              : []),
+          ],
+        })
+        .exec(),
+      this.rentPaymentModel.deleteMany(tenantRecordFilter).exec(),
+      this.unitsService.releaseTenant(
+        String(tenant._id),
+        tenant.propertyName,
+        tenant.unit,
+      ),
+    ]);
+
+    // Delete tenant and associated tenant user account after related records are cleared.
     await this.tenantModel.findByIdAndDelete(id).exec();
 
-    // Delete associated tenant user account
     if (tenant.userId) {
       await this.userModel.findByIdAndDelete(tenant.userId).exec();
     } else if (tenant.email) {
@@ -143,15 +210,55 @@ export class TenantsService {
         .exec();
     }
 
-    // Decrease occupancy only if tenant was occupying
-    if (tenant.propertyName && this.isOccupying(tenant)) {
-      await this.incrementPropertyOccupied(tenant.propertyName, -1);
+    // Legacy tenants without a linked unit use property names as their only relation.
+    if (releasedUnits === 0 && tenant.propertyName) {
+      await this.refreshPropertyOccupancyByName(tenant.propertyName);
     }
 
     return {
       success: true,
       message: 'Tenant deleted successfully',
     };
+  }
+
+  private exactMatch(value: string) {
+    const escaped = value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return { $regex: `^${escaped}$`, $options: 'i' };
+  }
+
+  private async refreshPropertyOccupancyByName(
+    propertyName: string,
+  ): Promise<void> {
+    const [properties, occupiedTenants] = await Promise.all([
+      this.propertyModel.find({ name: propertyName }).exec(),
+      this.tenantModel
+        .countDocuments({
+          propertyName,
+          status: 'active',
+          approvalStatus: { $nin: ['pending', 'rejected'] },
+        })
+        .exec(),
+    ]);
+
+    await Promise.all(
+      properties.map((property) => {
+        const totalUnits = Number(property.units) || 0;
+        const occupied = Math.min(totalUnits, occupiedTenants);
+        const vacant = totalUnits - occupied;
+        return this.propertyModel
+          .findByIdAndUpdate(
+            property._id,
+            {
+              $set: {
+                occupied,
+                status: vacant <= 0 ? 'Fully Leased' : `${vacant} Vacant`,
+              },
+            },
+            { runValidators: true },
+          )
+          .exec();
+      }),
+    );
   }
 
   // 6. PROPERTY OCCUPANCY HELPER

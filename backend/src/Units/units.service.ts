@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
 import { Property, PropertyDocument } from '../properties/schemas/property.schema.js';
+import { Tenant, TenantDocument } from '../tenants/schemas/tenant.schema.js';
 import { UnitItemDto } from './dto/sync-units.dto.js';
 import { Unit, UnitDocument } from './Unit.schema.js';
 
@@ -11,6 +12,7 @@ export class UnitsService {
     constructor(
         @InjectModel(Unit.name) private readonly unitModel: Model<UnitDocument>,
         @InjectModel(Property.name) private readonly propertyModel: Model<PropertyDocument>,
+        @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
     ) { }
 
     // All active units of one property, sorted A-101, A-102, A-201 ...
@@ -24,6 +26,40 @@ export class UnitsService {
         if (organizationId && isValidObjectId(organizationId)) {
             filter.organizationId = new Types.ObjectId(organizationId);
         }
+
+        const units = await this.unitModel
+            .find(filter)
+            .sort({ wing: 1, floor: 1, unitNumber: 1 })
+            .exec();
+        const occupiedUnits = units.filter((unit) => unit.status === 'occupied');
+        const tenantIds = occupiedUnits
+            .map((unit) => unit.tenantId)
+            .filter((tenantId): tenantId is Types.ObjectId => Boolean(tenantId));
+        const activeTenants = tenantIds.length > 0
+            ? await this.tenantModel
+                .find({
+                    _id: { $in: tenantIds },
+                    status: 'active',
+                    approvalStatus: { $nin: ['pending', 'rejected'] },
+                })
+                .select('_id')
+                .lean()
+                .exec()
+            : [];
+        const activeTenantIds = new Set(activeTenants.map((tenant) => String(tenant._id)));
+        const orphanedUnits = occupiedUnits.filter(
+            (unit) => !unit.tenantId || !activeTenantIds.has(String(unit.tenantId)),
+        );
+
+        if (orphanedUnits.length === 0) return units;
+
+        await this.unitModel
+            .updateMany(
+                { _id: { $in: orphanedUnits.map((unit) => unit._id) } },
+                { $set: { status: 'vacant' }, $unset: { tenantId: 1 } },
+            )
+            .exec();
+        await this.refreshPropertyCounts(new Types.ObjectId(propertyId));
 
         return this.unitModel
             .find(filter)
@@ -187,6 +223,72 @@ export class UnitsService {
 
         await this.refreshPropertyCounts(propId);
         return { released: result.modifiedCount > 0 };
+    }
+
+    async releaseTenant(
+        tenantId: string,
+        propertyName?: string,
+        unitNumber?: string,
+    ): Promise<number> {
+        const tenant = new Types.ObjectId(tenantId);
+        const linkedUnits = await this.unitModel
+            .find({ tenantId: tenant })
+            .select('propertyId')
+            .exec();
+
+        let releasedCount = 0;
+        const propertyIds = new Map<string, Types.ObjectId>();
+        if (linkedUnits.length > 0) {
+            const result = await this.unitModel
+                .updateMany(
+                    { tenantId: tenant },
+                    { $set: { status: 'vacant' }, $unset: { tenantId: 1 } },
+                )
+                .exec();
+            releasedCount += result.modifiedCount;
+            for (const unit of linkedUnits) {
+                propertyIds.set(unit.propertyId.toString(), unit.propertyId);
+            }
+        }
+
+        if (propertyName && unitNumber) {
+            const properties = await this.propertyModel
+                .find({ name: propertyName })
+                .select('_id')
+                .exec();
+
+            if (properties.length === 1) {
+                const propertyId = properties[0]._id;
+                const result = await this.unitModel
+                    .updateOne(
+                        {
+                            propertyId,
+                            unitNumber: this.normalize(unitNumber),
+                            isDeleted: false,
+                            status: 'occupied',
+                            $or: [
+                                { tenantId: { $exists: false } },
+                                { tenantId: null },
+                            ],
+                        },
+                        { $set: { status: 'vacant' } },
+                    )
+                    .exec();
+
+                if (result.modifiedCount > 0) {
+                    releasedCount += result.modifiedCount;
+                    propertyIds.set(propertyId.toString(), propertyId);
+                }
+            }
+        }
+
+        await Promise.all(
+            [...propertyIds.values()].map((propertyId) =>
+                this.refreshPropertyCounts(propertyId),
+            ),
+        );
+
+        return releasedCount;
     }
 
     // ---------- small helpers ----------

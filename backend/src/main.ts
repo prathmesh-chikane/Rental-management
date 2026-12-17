@@ -6,18 +6,19 @@ import { AppModule } from './app.module.js';
 import { json, urlencoded } from 'express';
 
 async function bootstrap() {
-  // bootstrap() मध्ये:
+  // आपण स्वतः body limit सेट करतो, म्हणून default bodyParser बंद
   const app = await NestFactory.create(AppModule, { bodyParser: false });
 
-  app.use(json({ limit: '10mb' }));
-  app.use(urlencoded({ extended: true, limit: '10mb' }));
+  // बदल: 10mb -> 50mb (base64 photos मोठे असतात: main photo + floor plan + 5 room photos)
+  app.use(json({ limit: '50mb' }));
+  app.use(urlencoded({ extended: true, limit: '50mb' }));
 
   const configService = app.get(ConfigService);
 
   // API Prefix
   app.setGlobalPrefix('trishul');
 
-  // CORS (supports comma-separated FRONTEND_URL, strips trailing slash, allows localhost & vercel.app)
+  // CORS (supports comma-separated FRONTEND_URL, strips trailing slash, allows localhost, 127.0.0.1 & vercel.app)
   const rawOrigins = configService.get<string>('FRONTEND_URL') || '';
   const allowedOrigins = rawOrigins
     .split(',')
@@ -34,6 +35,7 @@ async function bootstrap() {
       if (
         allowedOrigins.includes(cleanOrigin) ||
         cleanOrigin.startsWith('http://localhost:') ||
+        cleanOrigin.startsWith('http://127.0.0.1:') || // बदल: 127.0.0.1 allow
         cleanOrigin.endsWith('.vercel.app')
       ) {
         return callback(null, true);
@@ -44,6 +46,7 @@ async function bootstrap() {
   });
 
   // Validation
+  // whitelist: true असल्यामुळे DTO मध्ये declare नसलेले fields (उदा. image, roomImages) काढून टाकले जातात.
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -54,7 +57,7 @@ async function bootstrap() {
 
   const port = Number(configService.get<string>('PORT')) || 3001;
 
-  await app.listen(port, '0.0.0.0'); //render deployment
+  await app.listen(port, '0.0.0.0'); // render deployment
 
   console.log(`Backend running: http://localhost:${port}`);
   console.log(`API URL: http://localhost:${port}/trishul/`);

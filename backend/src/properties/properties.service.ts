@@ -4,6 +4,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Property, PropertyDocument } from './schemas/property.schema.js';
 import { Tenant, TenantDocument } from '../tenants/schemas/tenant.schema.js';
+import { Unit, UnitDocument } from '../Units/Unit.schema.js';
 import { CreatePropertyDto } from './dto/create-property.dto.js';
 import { UpdatePropertyDto } from './dto/update-property.dto.js';
 
@@ -16,6 +17,9 @@ export class PropertiesService implements OnModuleInit {
     private readonly propertyModel: Model<PropertyDocument>,
     @InjectModel(Tenant.name)
     private readonly tenantModel: Model<TenantDocument>,
+
+    @InjectModel(Unit.name)
+    private readonly unitModel: Model<UnitDocument>,
   ) { }
 
   // Backend start झाल्यावर आपोआप mock/demo properties seed करणे बंद केले आहे
@@ -37,15 +41,74 @@ export class PropertiesService implements OnModuleInit {
         .sort({ createdAt: -1 })
         .exec();
 
-      // खऱ्या active tenants वरून प्रत्येक property चा occupied count मोजा
-      const activeCounts = await this.tenantModel.aggregate<{ _id: string; count: number }>([
-        { $match: { status: 'active' } },
-        { $group: { _id: '$propertyName', count: { $sum: 1 } } },
+      const [unitCounts, activeCounts] = await Promise.all([
+        this.unitModel.aggregate<{
+          _id: string;
+          units: number;
+          occupied: number;
+        }>([
+          { $match: { isDeleted: false } },
+          {
+            $lookup: {
+              from: this.tenantModel.collection.name,
+              localField: 'tenantId',
+              foreignField: '_id',
+              pipeline: [
+                {
+                  $match: {
+                    status: 'active',
+                    approvalStatus: { $nin: ['pending', 'rejected'] },
+                  },
+                },
+                { $project: { _id: 1 } },
+              ],
+              as: 'occupyingTenant',
+            },
+          },
+          {
+            $group: {
+              _id: '$propertyId',
+              units: { $sum: 1 },
+              occupied: {
+                $sum: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $eq: ['$status', 'occupied'] },
+                        { $gt: [{ $size: '$occupyingTenant' }, 0] },
+                      ],
+                    },
+                    1,
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ]),
+        this.tenantModel.aggregate<{ _id: string; count: number }>([
+          {
+            $match: {
+              status: 'active',
+              approvalStatus: { $nin: ['pending', 'rejected'] },
+            },
+          },
+          { $group: { _id: '$propertyName', count: { $sum: 1 } } },
+        ]),
       ]);
-      const countMap = new Map(activeCounts.map((c) => [c._id, c.count]));
+      const unitCountMap = new Map(
+        unitCounts.map((count) => [String(count._id), count]),
+      );
+      const tenantCountMap = new Map(activeCounts.map((c) => [c._id, c.count]));
       for (const prop of list) {
-        const realOccupied = countMap.get(prop.name) ?? 0;
-        prop.occupied = Math.min(prop.units || 0, realOccupied);
+        const units = unitCountMap.get(String(prop._id));
+        const totalUnits = units?.units ?? prop.units ?? 0;
+        const realOccupied =
+          units?.occupied ?? tenantCountMap.get(prop.name) ?? 0;
+        prop.units = totalUnits;
+        prop.occupied = Math.min(totalUnits, realOccupied);
+        const vacant = totalUnits - prop.occupied;
+        prop.status = vacant <= 0 ? 'Fully Leased' : `${vacant} Vacant`;
       }
 
       this.logger.log(`🔍 Fetched ${list.length} properties from MongoDB.`);

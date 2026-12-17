@@ -5,6 +5,7 @@ import { PropertiesController } from './properties.controller.js';
 import { PropertiesService } from './properties.service.js';
 import { Property, PropertySchema } from './schemas/property.schema.js';
 import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema.js';
+import { Unit, UnitSchema } from '../Units/Unit.schema.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
@@ -13,6 +14,7 @@ import { AuthModule } from '../auth/auth.module.js';
     MongooseModule.forFeature([
       { name: Property.name, schema: PropertySchema },
       { name: Tenant.name, schema: TenantSchema },
+      { name: Unit.name, schema: UnitSchema },
     ]),
   ],
   controllers: [PropertiesController],

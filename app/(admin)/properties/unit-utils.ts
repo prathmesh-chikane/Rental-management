@@ -39,8 +39,8 @@ export interface GeneratorInput {
 }
 
 export const EMPTY_GENERATOR: GeneratorInput = {
-    wings: "A",
-    floors: "4",
+    wings: "",
+    floors: "1",
     perFloor: "4",
     startFloor: "1",
     type: "",

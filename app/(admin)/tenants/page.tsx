@@ -820,34 +820,20 @@ export default function TenantsPage() {
 
   const handleDeleteTenant = async (id: string, name: string) => {
     if (!confirm(`Are you sure you want to remove tenant "${name}"?`)) return;
-    const target = tenants.find((t) => t._id === id);
 
     try {
       await api.delete(`/tenants/${id}`);
-    } catch {
-      // Server band asel tar local madhun tari kadha
-    }
-
-    // Tenant cha unit parat vacant kara
-    if (target) {
-      const propertyId = findPropertyId(target.propertyName);
-      if (target.status === "active" && isRealId(propertyId)) {
-        try {
-          await api.post(
-            `/properties/${propertyId}/units/${encodeURIComponent(target.unit)}/release`,
-            { tenantId: id },
-          );
-        } catch {
-          // already mokla aahe kiva server band aahe
-        }
-      }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Could not delete this tenant.";
+      window.alert(message);
+      return;
     }
 
     const updatedList = tenants.filter((t) => t._id !== id);
     setTenants(updatedList);
     saveToLocal(updatedList);
-
-    if (target?.propertyName) changeOccupied(target.propertyName, -1);
+    void loadData();
   };
 
   // ---------------------------------------------------------------------------

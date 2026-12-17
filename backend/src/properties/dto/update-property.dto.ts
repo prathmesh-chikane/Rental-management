@@ -3,6 +3,7 @@ import {
   IsArray,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -55,6 +56,22 @@ export class UpdatePropertyDto {
   @IsString()
   @IsOptional()
   image?: string;
+
+  // नवीन: floor plan photo (आधी नव्हता, म्हणून edit करताना काढून टाकला जायचा)
+  @IsString()
+  @IsOptional()
+  floorPlanImage?: string;
+
+  // नवीन: room photos (आधी नव्हते, म्हणून edit करताना काढून टाकले जायचे)
+  @IsObject()
+  @IsOptional()
+  roomImages?: {
+    living?: string;
+    kitchen?: string;
+    bath?: string;
+    bedroom?: string;
+    balcony?: string;
+  };
 
   @IsArray()
   @IsString({ each: true })

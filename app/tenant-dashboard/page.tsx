@@ -420,14 +420,14 @@ export default function TenantDashboardPage() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${active
-                    ? "bg-white text-slate-950 shadow-lg shadow-black/20"
-                    : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
+                  ? "bg-white text-slate-950 shadow-lg shadow-black/20"
+                  : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
                   }`}
               >
                 <span
                   className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${active
-                      ? "bg-teal-50 text-teal-700"
-                      : "bg-white/[0.06] text-slate-400 group-hover:text-white"
+                    ? "bg-teal-50 text-teal-700"
+                    : "bg-white/[0.06] text-slate-400 group-hover:text-white"
                     }`}
                 >
                   <item.icon className="h-[17px] w-[17px]" />
@@ -475,8 +475,8 @@ export default function TenantDashboardPage() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={`relative flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold transition-colors ${active
-                    ? "text-teal-700"
-                    : "text-slate-500 hover:text-slate-900"
+                  ? "text-teal-700"
+                  : "text-slate-500 hover:text-slate-900"
                   }`}
               >
                 {active && (

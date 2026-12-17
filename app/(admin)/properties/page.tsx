@@ -24,7 +24,6 @@ import {
   RotateCcw,
   Search,
   TrendingUp,
-  WifiOff,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -709,8 +708,8 @@ export default function PropertiesPage() {
           editing={editing}
           saving={saving}
           serverError={formError}
-          onSave={handleSave}
-          onClose={closeForm}
+          onSaveAction={handleSave}
+          onCloseAction={closeForm}
         />
       )}
 

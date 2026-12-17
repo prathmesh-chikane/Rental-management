@@ -32,6 +32,8 @@ export interface Property {
     rent: number; // total monthly rent in rupees
     rating?: number; // optional star rating
     image?: string; // optional photo link
+    floorPlanImage?: string;
+    roomImages?: Record<string, string>;
     tags: string[]; // e.g. ["Pool", "Gym"]
     status: string; // "Fully Occupied" or "3 Vacant" (worked out from units and occupied)
     constructionYear?: number;
@@ -58,6 +60,8 @@ export interface FormState {
     rent: string;
     image: string;
     tags: string;
+    floorPlanImage: string;
+    roomImages: Record<string, string>;
 }
 
 // One error message per field, only for fields that have a problem.
@@ -72,6 +76,8 @@ export const EMPTY_FORM: FormState = {
     rent: "",
     image: "",
     tags: "",
+    floorPlanImage: "",
+    roomImages: {},
 };
 
 // ---------- Small helpers ----------
@@ -163,6 +169,8 @@ export function cleanProperty(data: unknown): Property {
         rent: Number(raw.rent ?? raw.monthlyRevenue ?? 0),
         rating: raw.rating != null ? Number(raw.rating) : undefined,
         image: typeof raw.image === "string" && raw.image ? raw.image : undefined,
+        floorPlanImage: typeof raw.floorPlanImage === "string" && raw.floorPlanImage ? raw.floorPlanImage : undefined,
+        roomImages: raw.roomImages && typeof raw.roomImages === "object" ? (raw.roomImages as Record<string, string>) : undefined,
         tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
         status: statusFor(units, occupied),
         constructionYear: optionalNumber(raw.constructionYear),
@@ -189,6 +197,8 @@ export function toForm(property: Property): FormState {
         rent: String(property.rent),
         image: property.image ?? "",
         tags: property.tags.join(", "),
+        floorPlanImage: property.floorPlanImage ?? "",
+        roomImages: property.roomImages ? { ...property.roomImages } : {},
     };
 }
 
@@ -252,6 +262,10 @@ export function toPayload(form: FormState): BasePropertyPayload {
         occupied,
         rent: Number(form.rent),
         image: form.image.trim() || undefined,
+        floorPlanImage: form.floorPlanImage || undefined,
+        roomImages: Object.values(form.roomImages).some((value) => value)
+            ? form.roomImages
+            : undefined,
         status: statusFor(units, occupied),
         // "pool, gym" -> ["pool", "gym"]
         tags: form.tags

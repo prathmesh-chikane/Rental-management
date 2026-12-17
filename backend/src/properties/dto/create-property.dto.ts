@@ -3,6 +3,7 @@ import {
   IsArray,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -96,4 +97,18 @@ export class CreatePropertyDto {
   @MaxLength(500)
   @IsOptional()
   description?: string;
+
+  @IsString()
+  @IsOptional()
+  floorPlanImage?: string;
+
+  @IsObject()
+  @IsOptional()
+  roomImages?: {
+    living?: string;
+    kitchen?: string;
+    bath?: string;
+    bedroom?: string;
+    balcony?: string;
+  };
 }

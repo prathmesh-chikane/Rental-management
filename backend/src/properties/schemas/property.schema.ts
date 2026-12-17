@@ -36,6 +36,27 @@ export class Property {
   @Prop({ default: '' })
   image: string;
 
+  @Prop({ default: '' })
+  floorPlanImage?: string;
+
+  @Prop({
+    type: {
+      living: { type: String, default: '' },
+      kitchen: { type: String, default: '' },
+      bath: { type: String, default: '' },
+      bedroom: { type: String, default: '' },
+      balcony: { type: String, default: '' },
+    },
+    default: {},
+  })
+  roomImages?: {
+    living?: string;
+    kitchen?: string;
+    bath?: string;
+    bedroom?: string;
+    balcony?: string;
+  };
+
   @Prop({ type: [String], default: [] })
   tags: string[];
 
