@@ -5,6 +5,10 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { User, UserSchema } from './schemas/user.schema.js';
 import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
+import {
+  Organization,
+  OrganizationSchema,
+} from '../organizations/schemas/organization.schema.js';
 
 @Module({
   imports: [
@@ -13,6 +17,10 @@ import { UsersService } from './users.service.js';
       {
         name: User.name,
         schema: UserSchema,
+      },
+      {
+        name: Organization.name,
+        schema: OrganizationSchema,
       },
     ]),
   ],

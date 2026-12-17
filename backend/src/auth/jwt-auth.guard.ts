@@ -8,6 +8,13 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { isValidObjectId } from 'mongoose';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { User, UserDocument } from '../users/schemas/user.schema.js';
+import {
+  Organization,
+  OrganizationDocument,
+} from '../organizations/schemas/organization.schema.js';
 
 type JwtPayload = {
   sub?: unknown;
@@ -26,7 +33,13 @@ type AuthenticatedRequest = {
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(
+    private readonly jwtService: JwtService,
+    @InjectModel(User.name)
+    private readonly userModel: Model<UserDocument>,
+    @InjectModel(Organization.name)
+    private readonly organizationModel: Model<OrganizationDocument>,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
@@ -43,12 +56,34 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const role = typeof payload.role === 'string' ? payload.role : undefined;
-    const orgId =
+    let orgId =
       typeof payload.organizationId === 'string' && isValidObjectId(payload.organizationId)
         ? payload.organizationId
         : null;
 
-    if (role !== 'tenant' && !orgId) {
+    if (
+      role !== 'tenant' &&
+      role !== 'superadmin' &&
+      !orgId &&
+      typeof payload.sub === 'string' &&
+      isValidObjectId(payload.sub)
+    ) {
+      const user = await this.userModel.findById(payload.sub).exec();
+      if (user?.organizationId) {
+        orgId = user.organizationId.toString();
+      } else if (user) {
+        const organization = await this.organizationModel
+          .findOne({ ownerId: user._id })
+          .exec();
+        if (organization) {
+          user.organizationId = organization._id;
+          await user.save();
+          orgId = organization._id.toString();
+        }
+      }
+    }
+
+    if (role !== 'tenant' && role !== 'superadmin' && !orgId) {
       throw new ForbiddenException('The authenticated account is not associated with an organization');
     }
 

@@ -6,6 +6,11 @@ import type { RegisterAdminDto } from './dto/register-admin.dto.js';
 import { AuthService } from './auth.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { getModelToken } from '@nestjs/mongoose';
+import { User } from '../users/schemas/user.schema.js';
+import { Organization } from '../organizations/schemas/organization.schema.js';
+import { Tenant } from '../tenants/schemas/tenant.schema.js';
+import { Property } from '../properties/schemas/property.schema.js';
 
 const mockUserModel = { findOne: vi.fn(), create: vi.fn() };
 const mockOrganizationModel = {
@@ -14,6 +19,8 @@ const mockOrganizationModel = {
   deleteOne: vi.fn(),
 };
 const mockJwtService = { sign: vi.fn(), verify: vi.fn() };
+const mockTenantModel = {};
+const mockPropertyModel = {};
 const mockConfigService = {
   get: vi.fn().mockReturnValue('test-admin-registration-code'),
 };
@@ -41,8 +48,10 @@ describe('AuthService', () => {
     const testingModule: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
-        { provide: 'UserModel', useValue: mockUserModel },
-        { provide: 'OrganizationModel', useValue: mockOrganizationModel },
+        { provide: getModelToken(User.name), useValue: mockUserModel },
+        { provide: getModelToken(Organization.name), useValue: mockOrganizationModel },
+        { provide: getModelToken(Tenant.name), useValue: mockTenantModel },
+        { provide: getModelToken(Property.name), useValue: mockPropertyModel },
         { provide: JwtService, useValue: mockJwtService },
         { provide: ConfigService, useValue: mockConfigService },
       ],

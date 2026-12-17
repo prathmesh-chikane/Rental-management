@@ -4,6 +4,7 @@ import { UsersService } from './users.service.js';
 import { getModelToken } from '@nestjs/mongoose';
 
 const mockUserModel = {};
+const mockOrganizationModel = {};
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -13,6 +14,7 @@ describe('UsersService', () => {
       providers: [
         UsersService,
         { provide: getModelToken('User'), useValue: mockUserModel },
+        { provide: getModelToken('Organization'), useValue: mockOrganizationModel },
       ],
     }).compile();
 

@@ -198,6 +198,51 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    if (
+      (user.role === 'admin' || user.role === 'staff') &&
+      !user.organizationId
+    ) {
+      let organization = await this.organizationModel
+        .findOne({ ownerId: user._id })
+        .exec();
+
+      if (!organization) {
+        const property = await this.propertyModel
+          .findOne({ ownerId: user._id.toString() })
+          .exec();
+
+        const baseSlug = (
+          property?.name ||
+          user.name ||
+          'rental'
+        )
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 40) || 'rental';
+        let slug = baseSlug;
+        let suffix = 1;
+
+        while (await this.organizationModel.exists({ slug })) {
+          suffix += 1;
+          slug = `${baseSlug}-${suffix}`;
+        }
+
+        organization = await this.organizationModel.create({
+          name: property?.name
+            ? `${property.name} Organization`
+            : `${user.name}'s Organization`,
+          slug,
+          email: user.email,
+          ownerId: user._id,
+          isActive: true,
+        });
+      }
+
+      user.organizationId = organization._id;
+      await user.save();
+    }
+
     // 5. JWT Payload तयार करणे
     const payload = {
       sub: user._id.toString(),

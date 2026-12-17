@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import * as bcrypt from 'bcrypt';
 
 import {
@@ -15,6 +15,10 @@ import {
 } from './schemas/user.schema.js';
 
 import { CreateUserDto } from './dto/create-user.dto.js';
+import {
+    Organization,
+    OrganizationDocument,
+} from '../organizations/schemas/organization.schema.js';
 
 @Injectable()
 export class UsersService {
@@ -22,6 +26,8 @@ export class UsersService {
         // MongoDB मधील User Model inject करणे
         @InjectModel(User.name)
         private readonly userModel: Model<UserDocument>,
+        @InjectModel(Organization.name)
+        private readonly organizationModel: Model<OrganizationDocument>,
     ) { }
 
     // नवीन Tenant तयार करणे
@@ -87,12 +93,34 @@ export class UsersService {
         }
 
         const hashedPassword = await bcrypt.hash(body.password, 12);
+        const adminId = new Types.ObjectId();
+        const organizationId = new Types.ObjectId();
+        const baseSlug = body.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '')
+            .slice(0, 40) || 'rental';
+        let slug = baseSlug;
+        let suffix = 1;
+        while (await this.organizationModel.exists({ slug })) {
+            suffix += 1;
+            slug = `${baseSlug}-${suffix}`;
+        }
+        await this.organizationModel.create({
+            _id: organizationId,
+            name: `${body.name.trim()} Organization`,
+            slug,
+            email,
+            ownerId: adminId,
+            isActive: true,
+        });
         const newAdmin = await this.userModel.create({
+            _id: adminId,
             name: body.name.trim(),
             email,
             password: hashedPassword,
             role: 'admin',
-            organizationId: null,
+            organizationId,
             isActive: true,
         });
 
