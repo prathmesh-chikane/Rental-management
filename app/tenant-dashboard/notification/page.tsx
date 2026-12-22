@@ -1,11 +1,12 @@
 "use client";
-// हे Next.js App Router पेज आहे: संबंधित URL वर UI दाखवते आणि API मधून डेटा आणते.
 
 // =============================================================================
-// Tenant Notifications — SaaS UI (RentalHub)
+// Tenant Notifications - RentalHub (SaaS style, single file, light theme)
 //
-// Logic junach: payments / lease / documents madhun notifications banvto,
-// All / Unread filter, ek-ek kiva sagle "read" mark karne. Fakt UI navin aahe.
+// Logic unchanged: notifications are built from payments / lease / documents,
+// All / Unread filter, mark one or all as read.
+// New UI features: search, type filter, grouping by month, row checkboxes with
+// a bulk "mark as read" bar, per-row actions. No new data or API calls.
 // =============================================================================
 
 import {
@@ -13,38 +14,40 @@ import {
   useMemo,
   useState,
   type ComponentType,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowLeft,
-  ArrowRight,
+  ArrowUpRight,
   Bell,
   BellOff,
   CalendarClock,
-  CalendarDays,
+  Check,
   CheckCheck,
+  ChevronRight,
   CreditCard,
   FileText,
   Home,
   LayoutDashboard,
   RefreshCw,
+  Search,
   ShieldCheck,
   Sparkles,
   UserRound,
+  X,
 } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTenantPortalStore } from "@/lib/stores/useTenantPortalStore";
 
 // =============================================================================
-// 1. TYPES
+// 1. TYPES + TOKENS
 // =============================================================================
 
 type NotificationFilter = "All" | "Unread";
 type NotificationType = "payment" | "lease" | "document" | "info";
+type TypeFilter = "all" | NotificationType;
 type IconType = ComponentType<{ className?: string }>;
 
 type NotificationItem = {
@@ -55,6 +58,15 @@ type NotificationItem = {
   type: NotificationType;
   unread: boolean;
 };
+
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600";
+
+const BTN =
+  "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+
+const BTN_PRIMARY =
+  "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-teal-600 px-3 text-[13px] font-medium text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500";
 
 // =============================================================================
 // 2. HELPERS
@@ -79,35 +91,52 @@ function formatDate(value?: string) {
   });
 }
 
-// Pratyek prakarcha icon, rang, label aani "View" link
+// Group label: "December 2026", or "General" for items without a date
+function groupLabel(time: string) {
+  const date = new Date(time);
+  if (!time || Number.isNaN(date.getTime())) return "General";
+  return date.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+}
+
 const TYPE_META: Record<
   NotificationType,
-  { icon: IconType; tone: string; label: string; href: string; action: string }
+  {
+    icon: IconType;
+    icon_tone: string;
+    badge: string;
+    label: string;
+    href: string;
+    action: string;
+  }
 > = {
   payment: {
     icon: CreditCard,
-    tone: "bg-orange-50 text-orange-600 ring-orange-100",
+    icon_tone: "bg-orange-50 text-orange-600",
+    badge: "bg-orange-50 text-orange-700 ring-orange-600/15",
     label: "Payment",
     href: "/tenant-dashboard/payments",
     action: "View payment",
   },
   lease: {
     icon: ShieldCheck,
-    tone: "bg-teal-50 text-teal-700 ring-teal-100",
+    icon_tone: "bg-teal-50 text-teal-700",
+    badge: "bg-teal-50 text-teal-700 ring-teal-600/15",
     label: "Lease",
     href: "/tenant-dashboard/lease",
     action: "View lease",
   },
   document: {
     icon: FileText,
-    tone: "bg-violet-50 text-violet-700 ring-violet-100",
+    icon_tone: "bg-violet-50 text-violet-700",
+    badge: "bg-violet-50 text-violet-700 ring-violet-600/15",
     label: "Document",
     href: "/tenant-dashboard/documents",
     action: "Open documents",
   },
   info: {
     icon: Sparkles,
-    tone: "bg-sky-50 text-sky-700 ring-sky-100",
+    icon_tone: "bg-sky-50 text-sky-700",
+    badge: "bg-sky-50 text-sky-700 ring-sky-600/15",
     label: "Info",
     href: "/tenant-dashboard",
     action: "Go to overview",
@@ -115,69 +144,63 @@ const TYPE_META: Record<
 };
 
 // =============================================================================
-// 3. ANIMATION CSS (explicit from/to, reduced-motion la band)
+// 3. NAVIGATION + SHELL
 // =============================================================================
 
-const STYLES = `
-@keyframes tp-rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.tp-rise { animation: tp-rise 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-@media (prefers-reduced-motion: reduce) {
-  .tp-rise { animation: none; }
-}
-`;
+type NavItem = { href: string; label: string; icon: IconType; mobile: boolean };
 
-const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
-
-// =============================================================================
-// 4. NAVIGATION (dashboard sarkhech)
-// =============================================================================
-
-const NAV_ITEMS: Array<{
-  href: string;
-  label: string;
-  icon: IconType;
-  mobile: boolean;
-}> = [
+const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
-    href: "/tenant-dashboard",
-    label: "Overview",
-    icon: LayoutDashboard,
-    mobile: true,
+    title: "Workspace",
+    items: [
+      {
+        href: "/tenant-dashboard",
+        label: "Overview",
+        icon: LayoutDashboard,
+        mobile: true,
+      },
+      {
+        href: "/tenant-dashboard/payments",
+        label: "Payments",
+        icon: CreditCard,
+        mobile: true,
+      },
+      {
+        href: "/tenant-dashboard/lease",
+        label: "Lease",
+        icon: CalendarClock,
+        mobile: true,
+      },
+      {
+        href: "/tenant-dashboard/documents",
+        label: "Documents",
+        icon: FileText,
+        mobile: true,
+      },
+    ],
   },
   {
-    href: "/tenant-dashboard/payments",
-    label: "Payments",
-    icon: CreditCard,
-    mobile: true,
-  },
-  {
-    href: "/tenant-dashboard/lease",
-    label: "Lease",
-    icon: CalendarClock,
-    mobile: true,
-  },
-  {
-    href: "/tenant-dashboard/documents",
-    label: "Documents",
-    icon: FileText,
-    mobile: true,
-  },
-  {
-    href: "/tenant-dashboard/notification",
-    label: "Notifications",
-    icon: Bell,
-    mobile: false,
-  },
-  {
-    href: "/tenant-dashboard/profile",
-    label: "Profile",
-    icon: UserRound,
-    mobile: true,
+    title: "Account",
+    items: [
+      {
+        href: "/tenant-dashboard/notification",
+        label: "Notifications",
+        icon: Bell,
+        mobile: false,
+      },
+      {
+        href: "/tenant-dashboard/profile",
+        label: "Profile",
+        icon: UserRound,
+        mobile: true,
+      },
+    ],
   },
 ];
+
+const MOBILE_NAV = NAV_GROUPS.flatMap((group) => group.items).filter(
+  (item) => item.mobile,
+);
 
 function isActive(pathname: string | null, href: string) {
   if (!pathname) return false;
@@ -186,13 +209,171 @@ function isActive(pathname: string | null, href: string) {
     : pathname.startsWith(href);
 }
 
+function PortalShell(props: {
+  name?: string;
+  subtitle?: string;
+  unreadCount: number;
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const initial = (props.name?.charAt(0) || "T").toUpperCase();
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-[13px] text-slate-900 antialiased sm:text-sm">
+      {/* Sidebar (desktop) */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col border-r border-slate-200 bg-white lg:flex">
+        <div className="flex h-14 items-center gap-2.5 border-b border-slate-200 px-4">
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-teal-600 text-white">
+            <Home className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-sm font-semibold">RentalHub</p>
+            <p className="truncate text-[11px] text-slate-500">Tenant portal</p>
+          </div>
+        </div>
+
+        <nav
+          className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4"
+          aria-label="Tenant navigation"
+        >
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title}>
+              <p className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                {group.title}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = isActive(pathname, item.href);
+                  const showBadge =
+                    item.href === "/tenant-dashboard/notification" &&
+                    props.unreadCount > 0;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={`relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${FOCUS} ${
+                        active
+                          ? "bg-slate-100 text-slate-900"
+                          : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      }`}
+                    >
+                      {active && (
+                        <span className="absolute -left-2.5 top-1.5 bottom-1.5 w-0.5 rounded-full bg-teal-600" />
+                      )}
+                      <item.icon
+                        className={`h-4 w-4 ${active ? "text-teal-600" : "text-slate-400"}`}
+                      />
+                      <span className="flex-1">{item.label}</span>
+                      {showBadge && (
+                        <span className="rounded-full bg-teal-600 px-1.5 text-[10px] font-semibold tabular-nums text-white">
+                          {props.unreadCount}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <Link
+          href="/tenant-dashboard/profile"
+          className={`flex items-center gap-2.5 border-t border-slate-200 p-3 hover:bg-slate-50 ${FOCUS}`}
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800">
+            {initial}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-medium">
+              {props.name ?? "Tenant"}
+            </p>
+            <p className="truncate text-[11px] text-slate-500">
+              {props.subtitle ?? "Your profile"}
+            </p>
+          </div>
+        </Link>
+      </aside>
+
+      <div className="pb-20 lg:pb-8 lg:pl-56">
+        {/* Top bar with breadcrumb */}
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-8">
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-teal-600 text-white lg:hidden">
+            <Home className="h-4 w-4" />
+          </span>
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-1.5 text-[13px]"
+          >
+            <Link
+              href="/tenant-dashboard"
+              className={`hidden rounded text-slate-500 hover:text-slate-900 sm:inline ${FOCUS}`}
+            >
+              Tenant portal
+            </Link>
+            <ChevronRight className="hidden h-3.5 w-3.5 text-slate-300 sm:inline" />
+            <span className="font-medium text-slate-900">Notifications</span>
+          </nav>
+
+          <div className="ml-auto flex items-center gap-1.5">
+            <Link
+              href="/tenant-dashboard/notification"
+              aria-label="Notifications"
+              className={`relative flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 ${FOCUS}`}
+            >
+              <Bell className="h-4 w-4" />
+              {props.unreadCount > 0 && (
+                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-rose-500 ring-2 ring-white" />
+              )}
+            </Link>
+            <Link
+              href="/tenant-dashboard/profile"
+              aria-label="Profile"
+              className={`flex h-8 w-8 items-center justify-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800 lg:hidden ${FOCUS}`}
+            >
+              {initial}
+            </Link>
+          </div>
+        </header>
+
+        {props.children}
+      </div>
+
+      {/* Tab bar (mobile) */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        aria-label="Tenant navigation"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-5">
+          {MOBILE_NAV.map((item) => {
+            const active = isActive(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${FOCUS} ${
+                  active ? "text-teal-700" : "text-slate-500"
+                }`}
+              >
+                <item.icon className="h-5 w-5" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
 // =============================================================================
-// 5. PAGE
+// 4. PAGE
 // =============================================================================
 
 export default function NotificationPage() {
-  const pathname = usePathname();
-
   const tenant = useTenantPortalStore((state) => state.tenant);
   const payments = useTenantPortalStore((state) => state.payments);
   const lease = useTenantPortalStore((state) => state.lease);
@@ -203,14 +384,17 @@ export default function NotificationPage() {
   );
 
   const [filter, setFilter] = useState<NotificationFilter>("All");
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
+  const [query, setQuery] = useState("");
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     void fetchPortalData();
   }, [fetchPortalData]);
 
-  // ----- Notifications banvne (logic junach) -----
+  // ----- Build notifications (logic unchanged) -----
   const notifications = useMemo<NotificationItem[]>(() => {
     const items: NotificationItem[] = [];
 
@@ -282,17 +466,31 @@ export default function NotificationPage() {
       });
   }, [payments, lease, documents, tenant, readIds]);
 
-  const visibleNotifications = useMemo(
-    () =>
-      filter === "Unread"
-        ? notifications.filter((item) => item.unread)
-        : notifications,
-    [notifications, filter],
-  );
-
   const unreadCount = notifications.filter((item) => item.unread).length;
 
-  // Prakarpramane unread count (hero madhe chips sathi)
+  // ----- Filters: All/Unread (original) + type + search (new) -----
+  const visibleNotifications = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    return notifications.filter((item) => {
+      if (filter === "Unread" && !item.unread) return false;
+      if (typeFilter !== "all" && item.type !== typeFilter) return false;
+      if (text && !`${item.title} ${item.message}`.toLowerCase().includes(text))
+        return false;
+      return true;
+    });
+  }, [notifications, filter, typeFilter, query]);
+
+  // Group by month (the list is already sorted newest first, undated last)
+  const groups = useMemo(() => {
+    const map = new Map<string, NotificationItem[]>();
+    for (const item of visibleNotifications) {
+      const key = groupLabel(item.time);
+      map.set(key, [...(map.get(key) ?? []), item]);
+    }
+    return Array.from(map.entries());
+  }, [visibleNotifications]);
+
+  // Unread count per type (stat strip)
   const typeCounts = useMemo(() => {
     const counts: Record<NotificationType, number> = {
       payment: 0,
@@ -303,6 +501,18 @@ export default function NotificationPage() {
     for (const item of notifications) if (item.unread) counts[item.type] += 1;
     return counts;
   }, [notifications]);
+
+  // Selection (only counts rows that are currently visible)
+  const selectedVisible = visibleNotifications.filter((item) =>
+    selected.has(item.id),
+  );
+  const allSelected =
+    visibleNotifications.length > 0 &&
+    selectedVisible.length === visibleNotifications.length;
+  const someSelected = selectedVisible.length > 0 && !allSelected;
+
+  const hasActiveFilters =
+    filter !== "All" || typeFilter !== "all" || query.trim() !== "";
 
   function markAsRead(id: string) {
     setReadIds((current) => {
@@ -316,6 +526,38 @@ export default function NotificationPage() {
     setReadIds(new Set(notifications.map((item) => item.id)));
   }
 
+  function markSelectedAsRead() {
+    setReadIds((current) => {
+      const next = new Set(current);
+      for (const item of selectedVisible) next.add(item.id);
+      return next;
+    });
+    setSelected(new Set());
+  }
+
+  function toggleSelected(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    setSelected(
+      allSelected
+        ? new Set()
+        : new Set(visibleNotifications.map((item) => item.id)),
+    );
+  }
+
+  function clearFilters() {
+    setFilter("All");
+    setTypeFilter("all");
+    setQuery("");
+  }
+
   async function handleRefresh() {
     setRefreshing(true);
     try {
@@ -325,384 +567,391 @@ export default function NotificationPage() {
     }
   }
 
-  const initial = (tenant?.name?.charAt(0) || "T").toUpperCase();
-
-  // ---------------------------------------------------------------------------
-  // Shell: sidebar + mobile tab bar
-  // ---------------------------------------------------------------------------
-  const shell = (content: ReactNode) => (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <style>{STYLES}</style>
-
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-slate-950 text-white lg:flex">
-        <div className="flex h-16 items-center gap-2.5 border-b border-white/10 px-5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white shadow-md shadow-teal-600/25">
-            <Home className="h-[18px] w-[18px]" />
-          </span>
-          <div className="leading-tight">
-            <p className="text-sm font-semibold text-white">RentalHub</p>
-            <p className="text-[11px] text-slate-500">Tenant portal</p>
-          </div>
-        </div>
-
-        <nav className="flex-1 space-y-0.5 p-3" aria-label="Tenant navigation">
-          <p className="px-3 pb-2 pt-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Menu
-          </p>
-          {NAV_ITEMS.map((item) => {
-            const active = isActive(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
-                }`}
-              >
-                <item.icon className="h-[18px] w-[18px]" />
-                <span className="flex-1">{item.label}</span>
-                {item.href === "/tenant-dashboard/notification" &&
-                  unreadCount > 0 && (
-                    <span
-                      className={`rounded-full px-1.5 text-[10px] font-bold tabular-nums ${
-                        active
-                          ? "bg-white text-slate-900"
-                          : "bg-teal-600 text-white"
-                      }`}
-                    >
-                      {unreadCount}
-                    </span>
-                  )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="m-3 flex items-center gap-3 rounded-xl border border-slate-200 p-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-600 to-emerald-500 text-sm font-bold text-white">
-            {initial}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-950">
-              {tenant?.name ?? "Tenant"}
-            </p>
-            <p className="truncate text-xs text-slate-500">
-              {tenant?.unit ?? "Tenant"}
-            </p>
-          </div>
-        </div>
-      </aside>
-
-      <div className="pb-24 lg:pb-10 lg:pl-64">{content}</div>
-
-      <nav
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 backdrop-blur-lg lg:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-        aria-label="Tenant navigation"
-      >
-        <div className="mx-auto grid max-w-lg grid-cols-5">
-          {NAV_ITEMS.filter((item) => item.mobile).map((item) => {
-            const active = isActive(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`relative flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold transition-colors ${
-                  active
-                    ? "text-teal-700"
-                    : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                {active && (
-                  <span className="absolute top-0 h-0.5 w-8 rounded-full bg-teal-600" />
-                )}
-                <item.icon className="h-5 w-5" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-    </div>
-  );
+  const shellProps = {
+    name: tenant?.name,
+    subtitle: tenant?.unit ?? tenant?.propertyName,
+    unreadCount,
+  };
 
   // ----------------------------- LOADING -----------------------------
   if (loading && notifications.length === 0) {
-    return shell(
-      <div className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
-        <Skeleton className="h-10 w-52 rounded-xl" />
-        <Skeleton className="h-40 w-full rounded-3xl" />
-        <Skeleton className="h-24 w-full rounded-2xl" />
-        <Skeleton className="h-24 w-full rounded-2xl" />
-      </div>,
+    return (
+      <PortalShell {...shellProps}>
+        <div className="mx-auto max-w-5xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
+          <Skeleton className="h-8 w-48 rounded-md" />
+          <Skeleton className="h-20 w-full rounded-lg" />
+          <Skeleton className="h-10 w-full rounded-lg" />
+          <Skeleton className="h-72 w-full rounded-lg" />
+        </div>
+      </PortalShell>
     );
   }
 
-  const chips: Array<{ type: NotificationType; count: number }> = (
-    ["payment", "lease", "document"] as NotificationType[]
-  ).map((type) => ({ type, count: typeCounts[type] }));
+  const stats: Array<{
+    label: string;
+    value: number;
+    icon: IconType;
+    href?: string;
+    accent?: boolean;
+  }> = [
+    { label: "Unread", value: unreadCount, icon: Bell, accent: true },
+    {
+      label: "Payments",
+      value: typeCounts.payment,
+      icon: CreditCard,
+      href: "/tenant-dashboard/payments",
+    },
+    {
+      label: "Lease",
+      value: typeCounts.lease,
+      icon: ShieldCheck,
+      href: "/tenant-dashboard/lease",
+    },
+    {
+      label: "Documents",
+      value: typeCounts.document,
+      icon: FileText,
+      href: "/tenant-dashboard/documents",
+    },
+  ];
 
-  return shell(
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
-      {/* ============================ HEADER ============================ */}
-      <header className="tp-rise flex items-center gap-3">
-        <Link
-          href="/tenant-dashboard"
-          aria-label="Back to dashboard"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-xs transition-colors hover:bg-slate-50 lg:hidden"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
-
-        <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            <span className="hidden lg:inline">Tenant portal</span>
-            <span className="hidden text-slate-300 lg:inline">/</span>
-            <span>Notifications</span>
-          </p>
-          <h1 className="truncate text-lg font-semibold tracking-tight text-slate-950 sm:text-2xl">
-            Notifications
-          </h1>
-        </div>
-
-        <button
-          type="button"
-          aria-label="Refresh notifications"
-          onClick={() => void handleRefresh()}
-          disabled={refreshing}
-          className="ml-auto inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-          />
-          <span className="hidden sm:inline">Refresh</span>
-        </button>
-      </header>
-
-      {/* ============================ HERO ============================ */}
-      <section
-        className="tp-rise relative isolate overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-2xl shadow-slate-900/20 sm:p-7"
-        style={delay(60)}
-      >
-        <div className="pointer-events-none absolute -left-20 -top-24 -z-10 h-72 w-72 rounded-full bg-teal-500/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 right-10 -z-10 h-72 w-72 rounded-full bg-emerald-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_at_top_right,black_20%,transparent_70%)]" />
-
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex items-center gap-4">
-            <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15">
-              <Bell className="h-6 w-6" />
-              {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold ring-2 ring-slate-950">
-                  {unreadCount}
-                </span>
-              )}
-            </span>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-200">
-                Notification center
-              </p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-                {unreadCount > 0
-                  ? `${unreadCount} unread ${unreadCount === 1 ? "update" : "updates"}`
-                  : "You're all caught up"}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={markAllAsRead}
-            disabled={unreadCount === 0}
-            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-950 shadow-lg shadow-black/20 transition-colors hover:bg-teal-50 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/50 disabled:shadow-none"
-          >
-            <CheckCheck className="h-4 w-4" />
-            Mark all as read
-          </button>
-        </div>
-
-        {/* Prakarpramane chips */}
-        <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
-          {chips.map(({ type, count }) => {
-            const meta = TYPE_META[type];
-            return (
-              <Link
-                key={type}
-                href={meta.href}
-                className="flex items-center gap-2.5 rounded-2xl bg-white/[0.06] p-3 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12]"
-              >
-                <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 sm:flex">
-                  <meta.icon className="h-4 w-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-lg font-semibold tabular-nums leading-none">
-                    {count}
-                  </span>
-                  <span className="mt-1 block truncate text-[11px] text-slate-400">
-                    {meta.label}
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ============================ LIST ============================ */}
-      <section
-        className="tp-rise rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_16px_-8px_rgba(15,23,42,0.08)]"
-        style={delay(120)}
-      >
-        <div className="flex flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-[15px] font-semibold tracking-tight text-slate-950">
-              All updates
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Tap a notification to mark it as read
+  return (
+    <PortalShell {...shellProps}>
+      <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+        {/* ============================ PAGE HEADER ============================ */}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+              Notifications
+            </h1>
+            <p className="mt-1 text-[13px] text-slate-500">
+              {unreadCount > 0
+                ? `You have ${unreadCount} unread ${unreadCount === 1 ? "update" : "updates"} about your rent, lease and documents.`
+                : "You're all caught up. New updates will show up here."}
             </p>
           </div>
 
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => void handleRefresh()}
+              disabled={refreshing}
+              className={`${BTN} ${FOCUS}`}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={markAllAsRead}
+              disabled={unreadCount === 0}
+              className={`${BTN_PRIMARY} ${FOCUS}`}
+            >
+              <CheckCheck className="h-3.5 w-3.5" />
+              Mark all as read
+            </button>
+          </div>
+        </div>
+
+        {/* ============================ STAT STRIP ============================ */}
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 shadow-xs sm:grid-cols-4">
+          {stats.map((stat) => {
+            const body = (
+              <>
+                <div className="flex items-center justify-between">
+                  <dt className="text-xs font-medium text-slate-500">
+                    {stat.label}
+                  </dt>
+                  <stat.icon
+                    className={`h-4 w-4 ${stat.accent ? "text-teal-600" : "text-slate-400"}`}
+                  />
+                </div>
+                <dd
+                  className={`mt-1.5 text-2xl font-semibold tabular-nums tracking-tight ${
+                    stat.accent && stat.value > 0
+                      ? "text-teal-700"
+                      : "text-slate-900"
+                  }`}
+                >
+                  {stat.value}
+                </dd>
+              </>
+            );
+            return stat.href ? (
+              <Link
+                key={stat.label}
+                href={stat.href}
+                className={`block bg-white px-4 py-3 transition-colors hover:bg-slate-50 ${FOCUS}`}
+              >
+                {body}
+              </Link>
+            ) : (
+              <div key={stat.label} className="bg-white px-4 py-3">
+                {body}
+              </div>
+            );
+          })}
+        </dl>
+
+        {/* ============================ TOOLBAR ============================ */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div
-            className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1"
+            className="grid shrink-0 grid-cols-2 gap-0.5 rounded-md bg-slate-200/70 p-0.5"
             role="tablist"
             aria-label="Filter notifications"
           >
             {(["All", "Unread"] as NotificationFilter[]).map((item) => {
               const count = item === "All" ? notifications.length : unreadCount;
+              const active = filter === item;
               return (
                 <button
                   key={item}
                   type="button"
                   role="tab"
-                  aria-selected={filter === item}
+                  aria-selected={active}
                   onClick={() => setFilter(item)}
-                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold transition-all ${
-                    filter === item
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-500 hover:text-slate-800"
+                  className={`inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded px-3 text-[13px] font-medium transition-colors ${FOCUS} ${
+                    active
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   {item}
-                  <span
-                    className={`rounded-full px-1.5 text-[10px] tabular-nums ${
-                      filter === item
-                        ? "bg-slate-900 text-white"
-                        : "bg-slate-200 text-slate-600"
-                    }`}
-                  >
+                  <span className="text-[11px] tabular-nums text-slate-500">
                     {count}
                   </span>
                 </button>
               );
             })}
           </div>
+
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search notifications"
+              aria-label="Search notifications"
+              className="h-8 w-full rounded-md border border-slate-300 bg-white pl-8 pr-8 text-[13px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setQuery("")}
+                className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <select
+            value={typeFilter}
+            onChange={(event) =>
+              setTypeFilter(event.target.value as TypeFilter)
+            }
+            aria-label="Filter by type"
+            className="h-8 cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 text-[13px] text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+          >
+            <option value="all">All types</option>
+            <option value="payment">Payments</option>
+            <option value="lease">Lease</option>
+            <option value="document">Documents</option>
+            <option value="info">Info</option>
+          </select>
         </div>
 
-        {visibleNotifications.length > 0 ? (
-          <ul className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
-            {visibleNotifications.map((item) => {
-              const meta = TYPE_META[item.type];
-              return (
-                <li
-                  key={item.id}
-                  className={`relative transition-colors ${item.unread ? "bg-teal-50/40" : "bg-white"}`}
-                >
-                  {item.unread && (
-                    <span
-                      className="absolute inset-y-0 left-0 w-1 bg-teal-500"
-                      aria-hidden="true"
-                    />
-                  )}
-
-                  <div className="flex gap-3 px-5 py-4">
-                    <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${meta.tone}`}
-                    >
-                      <meta.icon className="h-5 w-5" />
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      {/* Title + message — dablyavar read hote */}
-                      <button
-                        type="button"
-                        onClick={() => markAsRead(item.id)}
-                        className="block w-full cursor-pointer text-left"
-                        aria-label={`${item.title}${item.unread ? " (unread) — mark as read" : ""}`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <p
-                            className={`text-sm ${
-                              item.unread
-                                ? "font-semibold text-slate-950"
-                                : "font-medium text-slate-700"
-                            }`}
-                          >
-                            {item.title}
-                          </p>
-                          {item.unread && (
-                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-teal-600" />
-                          )}
-                        </div>
-                        <p className="mt-1 text-sm leading-6 text-slate-600">
-                          {item.message}
-                        </p>
-                      </button>
-
-                      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                          <CalendarDays className="h-3.5 w-3.5" />
-                          {item.time
-                            ? formatDate(item.time)
-                            : "Welcome notification"}
-                        </span>
-                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                          {meta.label}
-                        </span>
-                        <Link
-                          href={meta.href}
-                          onClick={() => markAsRead(item.id)}
-                          className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900"
-                        >
-                          {meta.action}
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <div className="p-5">
-            <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-5 py-12 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-xs ring-1 ring-slate-200">
-                <BellOff className="h-5 w-5 text-slate-400" />
+        {/* ============================ LIST ============================ */}
+        <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
+          {/* List header: select all, or the bulk action bar */}
+          <div className="flex h-11 items-center gap-3 border-b border-slate-200 bg-white px-4">
+            <input
+              type="checkbox"
+              aria-label="Select all notifications"
+              checked={allSelected}
+              ref={(element) => {
+                if (element) element.indeterminate = someSelected;
+              }}
+              onChange={toggleSelectAll}
+              disabled={visibleNotifications.length === 0}
+              className="h-4 w-4 cursor-pointer accent-teal-600"
+            />
+            {selectedVisible.length > 0 ? (
+              <>
+                <span className="text-[13px] font-medium text-slate-900">
+                  {selectedVisible.length} selected
+                </span>
+                <div className="ml-auto flex gap-2">
+                  <button
+                    type="button"
+                    onClick={markSelectedAsRead}
+                    className={`${BTN} ${FOCUS}`}
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Mark as read
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(new Set())}
+                    className={`inline-flex h-8 cursor-pointer items-center rounded-md px-2.5 text-[13px] font-medium text-slate-600 hover:bg-slate-100 ${FOCUS}`}
+                  >
+                    Clear
+                  </button>
+                </div>
+              </>
+            ) : (
+              <span className="text-[13px] text-slate-500">
+                {visibleNotifications.length}{" "}
+                {visibleNotifications.length === 1
+                  ? "notification"
+                  : "notifications"}
               </span>
-              <h3 className="mt-3 text-sm font-semibold text-slate-800">
+            )}
+          </div>
+
+          {visibleNotifications.length > 0 ? (
+            <div>
+              {groups.map(([label, items]) => (
+                <div key={label}>
+                  <h2 className="sticky top-14 z-10 border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-xs font-medium text-slate-500">
+                    {label}
+                  </h2>
+                  <ul className="divide-y divide-slate-100">
+                    {items.map((item) => {
+                      const meta = TYPE_META[item.type];
+                      const checked = selected.has(item.id);
+                      return (
+                        <li
+                          key={item.id}
+                          className={`flex gap-3 px-4 py-3 transition-colors hover:bg-slate-50 ${
+                            checked ? "bg-teal-50/60" : ""
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${item.title}`}
+                            checked={checked}
+                            onChange={() => toggleSelected(item.id)}
+                            className="mt-2.5 h-4 w-4 shrink-0 cursor-pointer accent-teal-600"
+                          />
+
+                          <span
+                            className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${meta.icon_tone}`}
+                          >
+                            <meta.icon className="h-4 w-4" />
+                          </span>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start gap-3">
+                              <button
+                                type="button"
+                                onClick={() => markAsRead(item.id)}
+                                className={`min-w-0 flex-1 cursor-pointer rounded text-left ${FOCUS}`}
+                                aria-label={`${item.title}${item.unread ? " (unread), mark as read" : ""}`}
+                              >
+                                <span className="flex items-center gap-2">
+                                  {item.unread && (
+                                    <span
+                                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span
+                                    className={`truncate text-[13px] sm:text-sm ${
+                                      item.unread
+                                        ? "font-semibold text-slate-900"
+                                        : "font-medium text-slate-600"
+                                    }`}
+                                  >
+                                    {item.title}
+                                  </span>
+                                </span>
+                                <span
+                                  className={`mt-0.5 block text-[13px] leading-5 ${
+                                    item.unread
+                                      ? "text-slate-600"
+                                      : "text-slate-500"
+                                  }`}
+                                >
+                                  {item.message}
+                                </span>
+                              </button>
+
+                              <span className="shrink-0 pt-0.5 text-xs tabular-nums text-slate-500">
+                                {item.time ? formatDate(item.time) : "General"}
+                              </span>
+                            </div>
+
+                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                              <span
+                                className={`inline-flex rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${meta.badge}`}
+                              >
+                                {meta.label}
+                              </span>
+                              <Link
+                                href={meta.href}
+                                onClick={() => markAsRead(item.id)}
+                                className={`inline-flex items-center gap-0.5 rounded text-xs font-medium text-teal-700 hover:text-teal-900 ${FOCUS}`}
+                              >
+                                {meta.action}
+                                <ArrowUpRight className="h-3.5 w-3.5" />
+                              </Link>
+                              {item.unread && (
+                                <button
+                                  type="button"
+                                  onClick={() => markAsRead(item.id)}
+                                  className={`ml-auto inline-flex cursor-pointer items-center gap-1 rounded text-xs font-medium text-slate-500 hover:text-slate-900 ${FOCUS}`}
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  Mark as read
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center px-5 py-14 text-center">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100">
+                <BellOff className="h-4 w-4 text-slate-500" />
+              </span>
+              <h3 className="mt-3 text-sm font-semibold text-slate-900">
                 No notifications found
               </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                You have no unread notifications.
+              <p className="mt-1 max-w-xs text-[13px] text-slate-500">
+                {hasActiveFilters
+                  ? "Nothing matches your current filters."
+                  : "You have no notifications right now."}
               </p>
-              {filter !== "All" && (
+              {hasActiveFilters && (
                 <button
                   type="button"
-                  onClick={() => setFilter("All")}
-                  className="mt-3 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  onClick={clearFilters}
+                  className={`${BTN} mt-4 ${FOCUS}`}
                 >
-                  Show all notifications
+                  Clear filters
                 </button>
               )}
             </div>
+          )}
+
+          {/* Footer */}
+          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">
+            <span>
+              Showing {visibleNotifications.length} of {notifications.length}
+            </span>
+            <span>{unreadCount} unread</span>
           </div>
-        )}
-      </section>
-    </div>,
+        </section>
+      </main>
+    </PortalShell>
   );
 }

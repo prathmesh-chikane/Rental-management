@@ -9,7 +9,9 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { api } from "@/lib/api-client";
 import { resolveImageUrl } from "@/lib/image-url";
 // "Pick your floor" section वेगळ्या file मध्ये आहे: components/ExploreSection.tsx
-import ExploreSection, { type ExploreProperty } from "@/components/ExploreSection";
+import ExploreSection, {
+  type ExploreProperty,
+} from "@/components/ExploreSection";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -51,10 +53,26 @@ const PHOTOS = {
 
 // आडव्या (horizontal) gallery मधले photos
 const GALLERY = [
-  { title: "Living room", src: PHOTOS.tvRoom, alt: "Modern living room with a television, armchair and framed art" },
-  { title: "Kitchen", src: PHOTOS.kitchen, alt: "Bright modular kitchen with a steel refrigerator" },
-  { title: "Work corner", src: PHOTOS.workCorner, alt: "Sunlit home office desk beside a sofa" },
-  { title: "Lounge", src: PHOTOS.lounge, alt: "Beige couch and armchair in a calm lounge" },
+  {
+    title: "Living room",
+    src: PHOTOS.tvRoom,
+    alt: "Modern living room with a television, armchair and framed art",
+  },
+  {
+    title: "Kitchen",
+    src: PHOTOS.kitchen,
+    alt: "Bright modular kitchen with a steel refrigerator",
+  },
+  {
+    title: "Work corner",
+    src: PHOTOS.workCorner,
+    alt: "Sunlit home office desk beside a sofa",
+  },
+  {
+    title: "Lounge",
+    src: PHOTOS.lounge,
+    alt: "Beige couch and armchair in a calm lounge",
+  },
 ];
 
 // Navbar मधल्या links (desktop आणि mobile menu दोन्हीकडे हेच वापरले जातात)
@@ -134,7 +152,8 @@ export default function LandingPage() {
   const [success, setSuccess] = useState(false);
 
   // "Explore floors" साठी निवडलेली property (निवडली नसेल तर नमुना building दिसते)
-  const [exploreProperty, setExploreProperty] = useState<ExploreProperty | null>(null);
+  const [exploreProperty, setExploreProperty] =
+    useState<ExploreProperty | null>(null);
 
   // Mobile menu उघडा आहे की बंद
   const [menuOpen, setMenuOpen] = useState(false);
@@ -178,7 +197,14 @@ export default function LandingPage() {
   // Backend मधून खऱ्या properties आणणे (logic आधीसारखाच आहे)
   useEffect(() => {
     api
-      .get<Array<Property & { address?: string; monthlyRevenue?: number }> | { data?: Array<Property & { address?: string; monthlyRevenue?: number }> }>("/properties")
+      .get<
+        | Array<Property & { address?: string; monthlyRevenue?: number }>
+        | {
+            data?: Array<
+              Property & { address?: string; monthlyRevenue?: number }
+            >;
+          }
+      >("/properties")
       .then((response) => {
         const list = Array.isArray(response)
           ? response
@@ -187,7 +213,8 @@ export default function LandingPage() {
             : [];
         const normalized = list.map((property) => ({
           ...property,
-          location: property.location || property.address || "Location not specified",
+          location:
+            property.location || property.address || "Location not specified",
           rent: property.rent ?? property.monthlyRevenue,
         }));
         setProperties(normalized);
@@ -221,32 +248,37 @@ export default function LandingPage() {
     // 0) GALLERY (फक्त मोठ्या screen वर): section जागेवर थांबतो (pin) आणि
     //    खाली scroll केल्यावर photos आडवे सरकतात.
     //    हा block सगळ्यात आधी ठेवला आहे, कारण pin मुळे खालच्या sections ची जागा बदलते.
-    mm.add("(prefers-reduced-motion: no-preference) and (min-width: 1024px)", () => {
-      const ctx = gsap.context(() => {
-        const track = mainRef.current?.querySelector<HTMLElement>(".gallery-track");
-        if (!track) return;
+    mm.add(
+      "(prefers-reduced-motion: no-preference) and (min-width: 1024px)",
+      () => {
+        const ctx = gsap.context(() => {
+          const track =
+            mainRef.current?.querySelector<HTMLElement>(".gallery-track");
+          if (!track) return;
 
-        // किती आडवं सरकायचं = track ची पूर्ण रुंदी - screen ची रुंदी
-        const distance = () => track.scrollWidth - document.documentElement.clientWidth;
+          // किती आडवं सरकायचं = track ची पूर्ण रुंदी - screen ची रुंदी
+          const distance = () =>
+            track.scrollWidth - document.documentElement.clientWidth;
 
-        gsap.to(track, {
-          x: () => -distance(),
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".gallery-section",
-            start: "top top",
-            end: () => `+=${distance()}`,
-            pin: true,
-            scrub: 1,
-            anticipatePin: 1,
-            invalidateOnRefresh: true,
-            refreshPriority: 1,
-          },
-        });
-      }, mainRef);
+          gsap.to(track, {
+            x: () => -distance(),
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".gallery-section",
+              start: "top top",
+              end: () => `+=${distance()}`,
+              pin: true,
+              scrub: 1,
+              anticipatePin: 1,
+              invalidateOnRefresh: true,
+              refreshPriority: 1,
+            },
+          });
+        }, mainRef);
 
-      return () => ctx.revert();
-    });
+        return () => ctx.revert();
+      },
+    );
 
     // "Reduce motion" चालू असेल तर animations चालत नाहीत
     mm.add("(prefers-reduced-motion: no-preference)", () => {
@@ -256,8 +288,10 @@ export default function LandingPage() {
         //      आणि त्यांच्या आतून real estate चा photo दिसतो.
         //    - मग camera "T" या अक्षराच्या आत शिरल्यासारखा zoom होतो, पडदा विरघळतो
         //      आणि hero दिसतो.
-        const curtain = mainRef.current?.querySelector<HTMLElement>(".preloader-curtain");
-        const target = mainRef.current?.querySelector<HTMLElement>(".preloader-target");
+        const curtain =
+          mainRef.current?.querySelector<HTMLElement>(".preloader-curtain");
+        const target =
+          mainRef.current?.querySelector<HTMLElement>(".preloader-target");
 
         // Zoom चा केंद्रबिंदू = "T" अक्षराचा मध्य. अक्षराच्या आत zoom केल्यामुळे
         // ते अक्षरच मोठं होऊन पूर्ण screen उघडतं.
@@ -278,7 +312,11 @@ export default function LandingPage() {
         const intro = gsap
           .timeline({ paused: true, defaults: { ease: "power3.out" } })
           // थोडा वेळ अक्षरं दिसू देतो; तोपर्यंत खालची रेष भरते
-          .to(".preloader-line", { scaleX: 1, duration: 0.8, ease: "power2.inOut" })
+          .to(".preloader-line", {
+            scaleX: 1,
+            duration: 0.8,
+            ease: "power2.inOut",
+          })
           .addLabel("zoom")
           .call(setZoomOrigin, undefined, "zoom")
           .to(
@@ -288,38 +326,74 @@ export default function LandingPage() {
               duration: 1.2,
               ease: "sine.in",
               onUpdate: () => {
-                if (curtain) gsap.set(curtain, { scale: Math.pow(MAX_ZOOM, zoom.progress) });
+                if (curtain)
+                  gsap.set(curtain, {
+                    scale: Math.pow(MAX_ZOOM, zoom.progress),
+                  });
               },
             },
-            "zoom"
+            "zoom",
           )
           // zoom च्या शेवटच्या भागात काळा पडदा हळूहळू विरघळतो
-          .to(".preloader-curtain", { opacity: 0, duration: 0.5, ease: "none" }, "zoom+=0.7")
+          .to(
+            ".preloader-curtain",
+            { opacity: 0, duration: 0.5, ease: "none" },
+            "zoom+=0.7",
+          )
           .to(".preloader-line", { opacity: 0, duration: 0.3 }, "zoom+=0.6")
           // photo वर hero सारखाच dark gradient येतो, म्हणजे hero शी जोड दिसत नाही
-          .to(".preloader-shade", { opacity: 1, duration: 0.6, ease: "none" }, "zoom+=0.6")
-          .to(".preloader-tint", { opacity: 0, duration: 0.6, ease: "none" }, "zoom+=0.6")
-          .to(".preloader-image", { filter: "brightness(1)", duration: 0.6, ease: "none" }, "zoom+=0.6")
+          .to(
+            ".preloader-shade",
+            { opacity: 1, duration: 0.6, ease: "none" },
+            "zoom+=0.6",
+          )
+          .to(
+            ".preloader-tint",
+            { opacity: 0, duration: 0.6, ease: "none" },
+            "zoom+=0.6",
+          )
+          .to(
+            ".preloader-image",
+            { filter: "brightness(1)", duration: 0.6, ease: "none" },
+            "zoom+=0.6",
+          )
           // शेवटी preloader अलगद फिका होतो आणि खालचा खरा hero दिसतो
-          .to(".preloader", { opacity: 0, duration: 0.6, ease: "power1.inOut" }, "zoom+=1.2")
+          .to(
+            ".preloader",
+            { opacity: 0, duration: 0.6, ease: "power1.inOut" },
+            "zoom+=1.2",
+          )
           .set(".preloader", { display: "none" })
           .addLabel("reveal", "zoom+=1.1")
           .from(".hero-image", { scale: 1.2, duration: 2 }, "reveal")
-          .from(".site-header", { y: -30, opacity: 0, duration: 0.7 }, "reveal+=0.3")
-          .from(".hero-label", { y: 20, opacity: 0, duration: 0.6 }, "reveal+=0.35")
+          .from(
+            ".site-header",
+            { y: -30, opacity: 0, duration: 0.7 },
+            "reveal+=0.3",
+          )
+          .from(
+            ".hero-label",
+            { y: 20, opacity: 0, duration: 0.6 },
+            "reveal+=0.35",
+          )
           // Headline: प्रत्येक ओळ खालून "mask" मधून वर येते
           .from(
             ".hero-line",
             { yPercent: 115, duration: 1.1, stagger: 0.12, ease: "power4.out" },
-            "reveal+=0.4"
+            "reveal+=0.4",
           )
-          .from(".hero-description", { y: 24, opacity: 0, duration: 0.7 }, "-=0.6")
+          .from(
+            ".hero-description",
+            { y: 24, opacity: 0, duration: 0.7 },
+            "-=0.6",
+          )
           .from(".hero-actions", { y: 20, opacity: 0, duration: 0.6 }, "-=0.5")
           .from(".hero-stats", { y: 20, opacity: 0, duration: 0.6 }, "-=0.4");
 
         // Photo load झाल्यावरच intro सुरू करतो, म्हणजे अक्षरं रिकामी दिसत नाहीत.
         // Photo यायला उशीर झाला तरी 2.5 second नंतर intro सुरू होतोच.
-        const introImage = mainRef.current?.querySelector<HTMLImageElement>(".preloader-image");
+        const introImage =
+          mainRef.current?.querySelector<HTMLImageElement>(".preloader-image");
         const startIntro = () => intro.play();
 
         if (!introImage || introImage.complete) {
@@ -379,7 +453,7 @@ export default function LandingPage() {
               end: "bottom top",
               scrub: 0.6,
             },
-          }
+          },
         );
 
         // 5) reveal-up: section दिसायला लागल्यावर खालून वर येतो
@@ -411,7 +485,7 @@ export default function LandingPage() {
                 start: "top 85%",
                 toggleActions: "play none none reverse",
               },
-            }
+            },
           );
         });
 
@@ -430,7 +504,7 @@ export default function LandingPage() {
                 end: "bottom top",
                 scrub: true,
               },
-            }
+            },
           );
         });
 
@@ -447,7 +521,7 @@ export default function LandingPage() {
               end: "bottom top",
               scrub: true,
             },
-          }
+          },
         );
 
         gsap.from(".feature-item", {
@@ -514,7 +588,7 @@ export default function LandingPage() {
               end: "bottom top",
               scrub: true,
             },
-          }
+          },
         );
 
         gsap.from(".cta-item", {
@@ -554,7 +628,8 @@ export default function LandingPage() {
   // Cards API चा data आल्यावरच तयार होतात, म्हणून हा effect वेगळा ठेवला आहे.
   // (आधीच्या code मध्ये cards तयार होण्याआधीच animation चालत होती, त्यामुळे ती दिसत नव्हती.)
   useEffect(() => {
-    if (!mainRef.current || propertiesLoading || properties.length === 0) return;
+    if (!mainRef.current || propertiesLoading || properties.length === 0)
+      return;
 
     const mm = gsap.matchMedia();
 
@@ -616,8 +691,10 @@ export default function LandingPage() {
     setExploreProperty(property);
     requestAnimationFrame(() =>
       requestAnimationFrame(() =>
-        document.getElementById("explore")?.scrollIntoView({ behavior: "smooth" })
-      )
+        document
+          .getElementById("explore")
+          ?.scrollIntoView({ behavior: "smooth" }),
+      ),
     );
   };
 
@@ -642,8 +719,15 @@ export default function LandingPage() {
 
     try {
       const res = await api.post<{
-        access_token: string;
-        user: { role: string };
+        access_token?: string;
+        accessToken?: string;
+        user: {
+          id?: string;
+          _id?: string;
+          name?: string;
+          email?: string;
+          role: string;
+        };
       }>("/auth/login", {
         email,
         password,
@@ -654,9 +738,13 @@ export default function LandingPage() {
         return;
       }
 
-      localStorage.setItem("access_token", res.access_token);
-      localStorage.setItem("user", JSON.stringify(res.user));
+      const token = res.access_token || res.accessToken;
+      if (!token) {
+        throw new Error("Login token not received.");
+      }
 
+      localStorage.setItem("access_token", token);
+      localStorage.setItem("user", JSON.stringify(res.user));
       router.push("/tenant-dashboard");
     } catch (err: unknown) {
       setMsg(err instanceof Error ? err.message : "Login failed");
@@ -727,11 +815,7 @@ export default function LandingPage() {
           <p
             className={`${display.className} whitespace-nowrap text-center text-[21vw] font-semibold italic leading-none text-white sm:text-[11vw]`}
           >
-            AS<span className="preloader-target">T</span>RA
-            {/* Mobile वर दोन ओळी, मोठ्या screen वर एक ओळ */}
-            <br className="sm:hidden" />
-            <span className="hidden sm:inline"> </span>
-            ESTATE
+            Ren<span className="preloader-target">t</span>D
           </p>
         </div>
 
@@ -754,9 +838,17 @@ export default function LandingPage() {
         {/* NAVBAR */}
         <header className="site-header fixed inset-x-0 top-0 z-50">
           <nav className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4 sm:px-6 lg:px-10">
-            <a href="#home" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <a
+              href="#home"
+              className="flex min-w-0 items-center gap-2.5 sm:gap-3"
+            >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#1F4D3F] sm:h-10 sm:w-10">
-                <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className="h-5 w-5"
+                  aria-hidden="true"
+                >
                   <path
                     d="M3 11L12 4L21 11V20H14V14H10V20H3V11Z"
                     stroke="currentColor"
@@ -765,8 +857,10 @@ export default function LandingPage() {
                   />
                 </svg>
               </span>
-              <span className={`${display.className} whitespace-nowrap text-xl font-medium tracking-tight sm:text-2xl`}>
-                𝑨𝑺𝑻𝑹𝑨 𝑬𝑺𝑻𝑨𝑻𝑬
+              <span
+                className={`${display.className} whitespace-nowrap text-xl font-medium tracking-tight sm:text-2xl`}
+              >
+                RentD
               </span>
             </a>
 
@@ -799,11 +893,26 @@ export default function LandingPage() {
                 aria-label={menuOpen ? "Close menu" : "Open menu"}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/30 text-white sm:h-10 sm:w-10 md:hidden"
               >
-                <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className="h-5 w-5"
+                  aria-hidden="true"
+                >
                   {menuOpen ? (
-                    <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                    <path
+                      d="M6 6l12 12M18 6L6 18"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
                   ) : (
-                    <path d="M4 8h16M4 16h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                    <path
+                      d="M4 8h16M4 16h16"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
                   )}
                 </svg>
               </button>
@@ -845,7 +954,8 @@ export default function LandingPage() {
             </span>
             <span className="-mt-[0.1em] block overflow-hidden pb-[0.16em]">
               <span className="hero-line block">
-                to call <em className="font-normal italic text-[#E6D3A8]">home.</em>
+                to call{" "}
+                <em className="font-normal italic text-[#E6D3A8]">home.</em>
               </span>
             </span>
           </h1>
@@ -885,32 +995,44 @@ export default function LandingPage() {
             </div>
             <div className="flex flex-col-reverse">
               <dt className="mt-1 text-xs text-white/60">Tenant Access</dt>
-              <dd className={`${display.className} text-2xl sm:text-4xl`}>24/7</dd>
+              <dd className={`${display.className} text-2xl sm:text-4xl`}>
+                24/7
+              </dd>
             </div>
             <div className="flex flex-col-reverse">
               <dt className="mt-1 text-xs text-white/60">Digital Experience</dt>
-              <dd className={`${display.className} text-2xl sm:text-4xl`}>100%</dd>
+              <dd className={`${display.className} text-2xl sm:text-4xl`}>
+                100%
+              </dd>
             </div>
           </dl>
         </div>
       </section>
 
       {/* ================= MARQUEE (मोठे फिरणारे शब्द) ================= */}
-      <div className="marquee overflow-hidden border-b border-[#1C2321]/10 py-8 sm:py-10" aria-hidden="true">
+      <div
+        className="marquee overflow-hidden border-b border-[#1C2321]/10 py-8 sm:py-10"
+        aria-hidden="true"
+      >
         <div
           className={`${display.className} marquee-track flex w-max items-center gap-10 whitespace-nowrap text-5xl italic text-[#1C2321]/15 sm:text-7xl`}
         >
-          {[...MARQUEE_WORDS, ...MARQUEE_WORDS, ...MARQUEE_WORDS].map((word, index) => (
-            <span key={index} className="flex items-center gap-10">
-              {word}
-              <span className="h-2 w-2 rounded-full bg-[#B08D57]" />
-            </span>
-          ))}
+          {[...MARQUEE_WORDS, ...MARQUEE_WORDS, ...MARQUEE_WORDS].map(
+            (word, index) => (
+              <span key={index} className="flex items-center gap-10">
+                {word}
+                <span className="h-2 w-2 rounded-full bg-[#B08D57]" />
+              </span>
+            ),
+          )}
         </div>
       </div>
 
       {/* ================= FEATURES (photos + numbered list) ================= */}
-      <section id="features" className="mx-auto max-w-7xl px-6 py-24 lg:px-10 lg:py-32">
+      <section
+        id="features"
+        className="mx-auto max-w-7xl px-6 py-24 lg:px-10 lg:py-32"
+      >
         <div className="grid grid-cols-1 items-center gap-16 lg:grid-cols-2">
           {/* दोन photos एकमेकांवर overlap होतात */}
           <div className="features-media relative pb-12 pr-10 sm:pr-20">
@@ -933,24 +1055,32 @@ export default function LandingPage() {
           <div>
             <div className="reveal-up">
               <p className="text-xs font-semibold uppercase tracking-[4px] text-[#8C6D3F]">
-                Why Astra Estate
+                Why RentD
               </p>
               <h2
                 className={`${display.className} mt-4 text-4xl font-normal leading-tight tracking-tight sm:text-5xl`}
               >
-                Everything you need, <span className="italic text-[#1F4D3F]">in one place.</span>
+                Everything you need,{" "}
+                <span className="italic text-[#1F4D3F]">in one place.</span>
               </h2>
             </div>
 
             <ol className="feature-list mt-10 divide-y divide-[#1C2321]/10 border-y border-[#1C2321]/10">
               {FEATURES.map((feature, index) => (
-                <li key={feature.title} className="feature-item flex gap-6 py-7">
-                  <span className={`${display.className} text-2xl text-[#8C6D3F]`}>
+                <li
+                  key={feature.title}
+                  className="feature-item flex gap-6 py-7"
+                >
+                  <span
+                    className={`${display.className} text-2xl text-[#8C6D3F]`}
+                  >
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <div>
                     <h3 className="text-lg font-semibold">{feature.title}</h3>
-                    <p className="mt-2 text-sm leading-7 text-[#1C2321]/65">{feature.desc}</p>
+                    <p className="mt-2 text-sm leading-7 text-[#1C2321]/65">
+                      {feature.desc}
+                    </p>
                   </div>
                 </li>
               ))}
@@ -971,7 +1101,8 @@ export default function LandingPage() {
             <h2
               className={`${display.className} mt-4 text-4xl font-normal tracking-tight sm:text-5xl`}
             >
-              Spaces made for <span className="italic text-[#E6D3A8]">everyday living.</span>
+              Spaces made for{" "}
+              <span className="italic text-[#E6D3A8]">everyday living.</span>
             </h2>
           </div>
           <p className="text-xs uppercase tracking-[3px] text-white/45">
@@ -983,7 +1114,10 @@ export default function LandingPage() {
         <div className="mt-12 overflow-x-auto lg:overflow-visible">
           <div className="gallery-track flex w-max items-stretch gap-6 px-6 lg:px-10">
             {GALLERY.map((item, index) => (
-              <figure key={item.title} className="w-[78vw] shrink-0 sm:w-[46vw] lg:w-[36vw]">
+              <figure
+                key={item.title}
+                className="w-[78vw] shrink-0 sm:w-[46vw] lg:w-[36vw]"
+              >
                 <div className="group aspect-[4/3] overflow-hidden rounded-[22px] bg-white/5">
                   <img
                     src={item.src}
@@ -993,9 +1127,12 @@ export default function LandingPage() {
                   />
                 </div>
                 <figcaption className="mt-4 flex items-baseline justify-between">
-                  <span className={`${display.className} text-2xl`}>{item.title}</span>
+                  <span className={`${display.className} text-2xl`}>
+                    {item.title}
+                  </span>
                   <span className="text-xs tracking-[2px] text-white/45">
-                    {String(index + 1).padStart(2, "0")} / {String(GALLERY.length).padStart(2, "0")}
+                    {String(index + 1).padStart(2, "0")} /{" "}
+                    {String(GALLERY.length).padStart(2, "0")}
                   </span>
                 </figcaption>
               </figure>
@@ -1003,8 +1140,11 @@ export default function LandingPage() {
 
             {/* शेवटचं card: properties कडे घेऊन जातं */}
             <div className="flex w-[78vw] shrink-0 flex-col justify-between rounded-[22px] border border-white/15 p-8 sm:w-[46vw] lg:w-[28vw]">
-              <p className={`${display.className} text-3xl leading-tight sm:text-4xl`}>
-                Seen enough? <span className="italic text-[#E6D3A8]">Find yours.</span>
+              <p
+                className={`${display.className} text-3xl leading-tight sm:text-4xl`}
+              >
+                Seen enough?{" "}
+                <span className="italic text-[#E6D3A8]">Find yours.</span>
               </p>
               <button
                 onClick={scrollToProperties}
@@ -1031,7 +1171,8 @@ export default function LandingPage() {
               <h2
                 className={`${display.className} mt-4 text-4xl font-normal tracking-tight sm:text-5xl`}
               >
-                Available <span className="italic text-[#1F4D3F]">properties.</span>
+                Available{" "}
+                <span className="italic text-[#1F4D3F]">properties.</span>
               </h2>
               <p className="mt-4 text-sm text-[#1C2321]/65">
                 Discover your next home from our available listings.
@@ -1063,8 +1204,19 @@ export default function LandingPage() {
                   className="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1C2321]/45"
                   aria-hidden="true"
                 >
-                  <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
-                  <path d="M20 20l-3.5-3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <circle
+                    cx="11"
+                    cy="11"
+                    r="7"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  />
+                  <path
+                    d="M20 20l-3.5-3.5"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
                 </svg>
                 <input
                   id="property-search"
@@ -1114,7 +1266,9 @@ export default function LandingPage() {
               />
               <div className="absolute inset-0 bg-[#101514]/65" />
               <div className="relative px-6 py-24 text-center text-white">
-                <h3 className={`${display.className} text-3xl`}>No properties available</h3>
+                <h3 className={`${display.className} text-3xl`}>
+                  No properties available
+                </h3>
                 <p className="mt-3 text-sm text-white/75">
                   Please check back later for new listings.
                 </p>
@@ -1122,7 +1276,9 @@ export default function LandingPage() {
             </div>
           ) : visibleProperties.length === 0 ? (
             <div className="rounded-[28px] border border-[#1C2321]/10 bg-[#F7F4EF] px-6 py-20 text-center">
-              <h3 className={`${display.className} text-3xl`}>No properties match your search</h3>
+              <h3 className={`${display.className} text-3xl`}>
+                No properties match your search
+              </h3>
               <p className="mt-3 text-sm text-[#1C2321]/60">
                 Try a different name or location.
               </p>
@@ -1145,10 +1301,14 @@ export default function LandingPage() {
                 const hasOwnPhoto = Boolean(property.image);
                 const photoIndex = Math.max(properties.indexOf(property), 0);
                 const cardPhoto =
-                  resolveImageUrl(property.image) || PROPERTY_PHOTOS[photoIndex % PROPERTY_PHOTOS.length];
+                  resolveImageUrl(property.image) ||
+                  PROPERTY_PHOTOS[photoIndex % PROPERTY_PHOTOS.length];
 
                 return (
-                  <article key={property._id || index} className="property-card group min-w-0">
+                  <article
+                    key={property._id || index}
+                    className="property-card group min-w-0"
+                  >
                     <div className="relative aspect-[4/3] overflow-hidden rounded-[22px] bg-[#1C2321]/[0.07]">
                       <img
                         src={cardPhoto}
@@ -1160,7 +1320,9 @@ export default function LandingPage() {
                             ? (event) => {
                                 event.currentTarget.onerror = null;
                                 event.currentTarget.src =
-                                  PROPERTY_PHOTOS[photoIndex % PROPERTY_PHOTOS.length];
+                                  PROPERTY_PHOTOS[
+                                    photoIndex % PROPERTY_PHOTOS.length
+                                  ];
                               }
                             : undefined
                         }
@@ -1178,7 +1340,9 @@ export default function LandingPage() {
                     <div className="pt-5">
                       <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0">
-                          <h3 className={`${display.className} truncate text-2xl`}>
+                          <h3
+                            className={`${display.className} truncate text-2xl`}
+                          >
                             {property.name}
                           </h3>
                           <p className="mt-1 flex items-center gap-1.5 text-sm text-[#1C2321]/60">
@@ -1193,23 +1357,18 @@ export default function LandingPage() {
                                 stroke="currentColor"
                                 strokeWidth="1.6"
                               />
-                              <circle cx="12" cy="10" r="2.5" stroke="currentColor" strokeWidth="1.6" />
+                              <circle
+                                cx="12"
+                                cy="10"
+                                r="2.5"
+                                stroke="currentColor"
+                                strokeWidth="1.6"
+                              />
                             </svg>
                             <span className="truncate">
                               {property.location || "Location not specified"}
                             </span>
                           </p>
-                        </div>
-
-                        <div className="shrink-0 text-right">
-                          <p className="text-lg font-semibold">
-                            {property.rent != null
-                              ? `₹${property.rent.toLocaleString("en-IN")}`
-                              : "Contact us"}
-                          </p>
-                          {property.rent != null && (
-                            <p className="text-xs text-[#1C2321]/55">per month</p>
-                          )}
                         </div>
                       </div>
 
@@ -1256,7 +1415,10 @@ export default function LandingPage() {
       />
 
       {/* ================= TENANT LOGIN / REGISTER ================= */}
-      <section id="tenant-access" className="mx-auto max-w-7xl px-6 py-24 lg:px-10 lg:py-32">
+      <section
+        id="tenant-access"
+        className="mx-auto max-w-7xl px-6 py-24 lg:px-10 lg:py-32"
+      >
         <div className="auth-grid grid grid-cols-1 items-stretch gap-8 lg:grid-cols-2">
           {/* डावी बाजू: photo वर माहिती */}
           <div className="slide-left relative flex min-h-[460px] flex-col justify-end overflow-hidden rounded-[28px] p-8 text-white sm:p-12">
@@ -1285,7 +1447,10 @@ export default function LandingPage() {
 
               <ul className="mt-8 grid gap-3 sm:grid-cols-2">
                 {PORTAL_POINTS.map((item) => (
-                  <li key={item} className="portal-point flex items-center gap-3 text-sm text-white/90">
+                  <li
+                    key={item}
+                    className="portal-point flex items-center gap-3 text-sm text-white/90"
+                  >
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] text-[#1F4D3F]">
                       ✓
                     </span>
@@ -1314,10 +1479,11 @@ export default function LandingPage() {
                   setTab("login");
                   setMsg("");
                 }}
-                className={`rounded-full py-2.5 text-sm font-semibold transition ${tab === "login"
-                  ? "bg-[#1F4D3F] text-white shadow"
-                  : "text-[#1C2321]/60 hover:text-[#1C2321]"
-                  }`}
+                className={`rounded-full py-2.5 text-sm font-semibold transition ${
+                  tab === "login"
+                    ? "bg-[#1F4D3F] text-white shadow"
+                    : "text-[#1C2321]/60 hover:text-[#1C2321]"
+                }`}
               >
                 Login
               </button>
@@ -1328,10 +1494,11 @@ export default function LandingPage() {
                   setTab("register");
                   setMsg("");
                 }}
-                className={`rounded-full py-2.5 text-sm font-semibold transition ${tab === "register"
-                  ? "bg-[#1F4D3F] text-white shadow"
-                  : "text-[#1C2321]/60 hover:text-[#1C2321]"
-                  }`}
+                className={`rounded-full py-2.5 text-sm font-semibold transition ${
+                  tab === "register"
+                    ? "bg-[#1F4D3F] text-white shadow"
+                    : "text-[#1C2321]/60 hover:text-[#1C2321]"
+                }`}
               >
                 Register
               </button>
@@ -1341,10 +1508,11 @@ export default function LandingPage() {
             {msg && (
               <div
                 role={success ? "status" : "alert"}
-                className={`mt-5 rounded-xl border p-4 text-sm ${success
-                  ? "border-green-700/20 bg-green-50 text-green-800"
-                  : "border-red-700/20 bg-red-50 text-red-700"
-                  }`}
+                className={`mt-5 rounded-xl border p-4 text-sm ${
+                  success
+                    ? "border-green-700/20 bg-green-50 text-green-800"
+                    : "border-red-700/20 bg-red-50 text-red-700"
+                }`}
               >
                 {msg}
               </div>
@@ -1421,7 +1589,9 @@ export default function LandingPage() {
                       autoComplete="tel"
                       placeholder="Phone number"
                       value={reg.phone}
-                      onChange={(e) => setReg({ ...reg, phone: e.target.value })}
+                      onChange={(e) =>
+                        setReg({ ...reg, phone: e.target.value })
+                      }
                       className={inputClass}
                     />
                   </div>
@@ -1453,7 +1623,9 @@ export default function LandingPage() {
                       required
                       disabled={propertiesLoading || properties.length === 0}
                       value={reg.propertyName}
-                      onChange={(e) => setReg({ ...reg, propertyName: e.target.value })}
+                      onChange={(e) =>
+                        setReg({ ...reg, propertyName: e.target.value })
+                      }
                       className={inputClass}
                     >
                       <option value="">Select a property</option>
@@ -1492,13 +1664,17 @@ export default function LandingPage() {
                     autoComplete="new-password"
                     placeholder="Minimum 6 characters"
                     value={reg.password}
-                    onChange={(e) => setReg({ ...reg, password: e.target.value })}
+                    onChange={(e) =>
+                      setReg({ ...reg, password: e.target.value })
+                    }
                     className={inputClass}
                   />
                 </div>
 
                 <button
-                  disabled={loading || propertiesLoading || properties.length === 0}
+                  disabled={
+                    loading || propertiesLoading || properties.length === 0
+                  }
                   type="submit"
                   className="w-full rounded-full bg-[#1F4D3F] py-4 text-sm font-semibold text-white transition hover:bg-[#183D32] disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -1535,7 +1711,7 @@ export default function LandingPage() {
               Your next chapter starts with a place called home.
             </h2>
             <p className="cta-item mx-auto mt-5 max-w-xl text-sm leading-7 text-white/80">
-              Explore available properties and get started with Astra Estate today.
+              Explore available properties and get started with RentD today.
             </p>
 
             <button
@@ -1552,7 +1728,7 @@ export default function LandingPage() {
       <footer id="contact" className="bg-[#1C2321] text-white">
         <div className="footer-grid mx-auto grid max-w-7xl grid-cols-1 gap-12 px-6 py-16 md:grid-cols-2 lg:grid-cols-3 lg:px-10">
           <div className="footer-col">
-            <p className={`${display.className} text-3xl`}>𝑨𝑺𝑻𝑹𝑨 𝑬𝑺𝑻𝑨𝑻𝑬</p>
+            <p className={`${display.className} text-3xl`}>RentD</p>
             <p className="mt-4 max-w-xs text-sm leading-7 text-white/60">
               Making property discovery and tenant management simpler, smarter,
               and more convenient.
@@ -1562,10 +1738,18 @@ export default function LandingPage() {
           <div className="footer-col">
             <h3 className="text-sm font-semibold">Quick Links</h3>
             <div className="mt-5 flex flex-col gap-3 text-sm text-white/60">
-              <a href="#home" className="transition hover:text-white">Home</a>
-              <a href="#properties" className="transition hover:text-white">Properties</a>
-              <a href="#features" className="transition hover:text-white">Features</a>
-              <a href="#tenant-access" className="transition hover:text-white">Tenant Login</a>
+              <a href="#home" className="transition hover:text-white">
+                Home
+              </a>
+              <a href="#properties" className="transition hover:text-white">
+                Properties
+              </a>
+              <a href="#features" className="transition hover:text-white">
+                Features
+              </a>
+              <a href="#tenant-access" className="transition hover:text-white">
+                Tenant Login
+              </a>
             </div>
           </div>
 
@@ -1573,12 +1757,18 @@ export default function LandingPage() {
             <h3 className="text-sm font-semibold">Contact</h3>
             <div className="mt-5 space-y-3 text-sm text-white/60">
               <p>
-                <a href="mailto:support@astra-estate.in" className="transition hover:text-white">
+                <a
+                  href="mailto:support@astra-estate.in"
+                  className="transition hover:text-white"
+                >
                   support@astra-estate.in
                 </a>
               </p>
               <p>
-                <a href="tel:+919876543210" className="transition hover:text-white">
+                <a
+                  href="tel:+919876543210"
+                  className="transition hover:text-white"
+                >
                   +91 98765 43210
                 </a>
               </p>
@@ -1588,7 +1778,7 @@ export default function LandingPage() {
         </div>
 
         <div className="border-t border-white/10 px-6 py-6 text-center text-xs text-white/45">
-          © {year} Astra Estate. All rights reserved.
+          © {year} RentD. All rights reserved.
         </div>
       </footer>
     </main>

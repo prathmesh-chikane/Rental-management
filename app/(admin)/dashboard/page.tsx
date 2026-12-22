@@ -121,6 +121,12 @@ type RentPaymentApiRecord = {
   createdAt?: string;
 };
 
+type TenantApiRecord = {
+  _id?: string;
+  id?: string;
+  status?: string;
+};
+
 type TrendRow = {
   month: string;
   billed: number;
@@ -341,6 +347,7 @@ function LoadingSkeleton() {
 export default function DashboardPage() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [extras, setExtras] = useState<Extras>(EMPTY_EXTRAS);
+  const [tenantCount, setTenantCount] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

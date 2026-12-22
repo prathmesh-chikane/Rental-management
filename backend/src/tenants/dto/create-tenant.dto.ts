@@ -3,6 +3,10 @@ import { IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreateTenantDto {
   @IsString()
+  @IsOptional()
+  ownerId?: string;
+
+  @IsString()
   name: string;
 
   @IsString()

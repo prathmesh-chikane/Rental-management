@@ -42,6 +42,7 @@ export default function TenantLoginPage() {
     phone: "",
     emergencyContact: "",
     propertyName: "Greenfield Heights",
+    propertyId: "",
     unit: "Flat 101",
     wing: "",
     aadhaarNumber: "",
@@ -78,9 +79,8 @@ export default function TenantLoginPage() {
         const list = Array.isArray(data) ? data : [];
         setProperties(list);
         if (list.length > 0) {
-          const firstName = list[0].name || list[0].title || "";
           setReg((prev) =>
-            prev.propertyName ? prev : { ...prev, propertyName: firstName },
+            prev.propertyId ? prev : { ...prev, propertyId: list[0]._id || list[0].id || "", propertyName: list[0].name || list[0].title || "" },
           );
         }
       })
@@ -88,13 +88,11 @@ export default function TenantLoginPage() {
   }, [tab]);
 
   useEffect(() => {
-    if (tab !== "register" || !reg.propertyName || properties.length === 0) {
+    if (tab !== "register" || !reg.propertyId || properties.length === 0) {
       void Promise.resolve().then(() => setUnits([]));
       return;
     }
-    const selectedProp = properties.find(
-      (p) => (p.name || p.title) === reg.propertyName,
-    );
+    const selectedProp = properties.find((p) => (p._id || p.id) === reg.propertyId);
     const propId = selectedProp?._id || selectedProp?.id;
     if (!propId) {
       void Promise.resolve().then(() => setUnits([]));
@@ -114,7 +112,7 @@ export default function TenantLoginPage() {
         setUnits(Array.isArray(data) ? data : []);
       })
       .catch(() => setUnits([]));
-  }, [tab, reg.propertyName, properties]);
+  }, [tab, reg.propertyId, properties]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -379,17 +377,18 @@ export default function TenantLoginPage() {
                 <Building2 className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
                 {properties.length > 0 ? (
                   <select
-                    value={reg.propertyName}
-                    onChange={(e) =>
-                      setReg({ ...reg, propertyName: e.target.value, unit: "" })
-                    }
+                    value={reg.propertyId}
+                    onChange={(e) => {
+                      const selected = properties.find((p) => (p._id || p.id) === e.target.value);
+                      setReg({ ...reg, propertyId: e.target.value, propertyName: selected?.name || selected?.title || "", unit: "" });
+                    }}
                     className={inputClass}
                   >
                     <option value="">Select Property</option>
                     {properties.map((p) => {
                       const pName = p.name || p.title || "";
                       return (
-                        <option key={p._id || p.id || pName} value={pName}>
+                        <option key={p._id || p.id || pName} value={p._id || p.id || ""}>
                           {pName}
                         </option>
                       );

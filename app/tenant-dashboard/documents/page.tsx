@@ -1,12 +1,12 @@
 "use client";
-// हे Next.js App Router पेज आहे: संबंधित URL वर UI दाखवते आणि API मधून डेटा आणते.
 
 // =============================================================================
-// Tenant Documents — SaaS UI (RentalHub)
+// Tenant Documents - RentalHub (redesign, single file)
 //
-// Logic junach: search, category filter, upload (file -> base64 kiva URL),
-// POST /documents, download / open. Fakt UI navin aahe.
-// Upload modal: mobile var khalun sheet, desktop var madhe. Background blur nahi.
+// Logic unchanged: search, category filter, upload (file -> base64 or URL),
+// POST /documents, download / open. Only the UI is new, and it now matches the
+// redesigned tenant dashboard (light sidebar, teal accent, dark summary card).
+// Upload modal: bottom sheet on mobile, centred dialog on desktop, no blur.
 // =============================================================================
 
 import {
@@ -24,7 +24,6 @@ import { usePathname } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   Bell,
   CalendarClock,
   CalendarDays,
@@ -88,8 +87,15 @@ type DocumentRecord = {
 type CategoryFilter = "All" | DocumentCategory;
 
 // =============================================================================
-// 2. HELPERS
+// 2. HELPERS + STYLE TOKENS
 // =============================================================================
+
+const CARD = "rounded-2xl border border-slate-200 bg-white shadow-xs";
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600";
+
+const inputClass =
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10";
 
 function formatDate(value?: string) {
   if (!value) return "Not available";
@@ -139,7 +145,7 @@ function statusOf(document: DocumentRecord): DocumentStatus {
   return STATUS_STYLE[document.status] ? document.status : "Active";
 }
 
-// File type nusar icon aani rang
+// Icon and colour by file type
 function fileVisual(fileType?: string): {
   icon: IconType;
   tone: string;
@@ -162,7 +168,7 @@ function fileVisual(fileType?: string): {
 }
 
 // =============================================================================
-// 3. ANIMATION CSS (explicit from/to, reduced-motion la band)
+// 3. ANIMATION CSS (explicit from/to, off for reduced motion)
 // =============================================================================
 
 const STYLES = `
@@ -188,11 +194,8 @@ const STYLES = `
 
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
-const inputClass =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10";
-
 // =============================================================================
-// 4. NAVIGATION (dashboard sarkhech)
+// 4. NAVIGATION + SHELL (same as the dashboard)
 // =============================================================================
 
 const NAV_ITEMS: Array<{
@@ -246,6 +249,132 @@ function isActive(pathname: string | null, href: string) {
     : pathname.startsWith(href);
 }
 
+function PortalShell(props: {
+  name?: string;
+  subtitle?: string;
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const initial = (props.name?.charAt(0) || "T").toUpperCase();
+
+  return (
+    <div className="min-h-screen bg-slate-100/70 text-slate-900 antialiased">
+      <style>{STYLES}</style>
+
+      {/* Sidebar (desktop) */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
+        <div className="flex h-16 items-center gap-2.5 px-5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white">
+            <Home className="h-5 w-5" />
+          </span>
+          <div className="leading-tight">
+            <p className="text-sm font-semibold">RentalHub</p>
+            <p className="text-xs text-slate-500">Tenant portal</p>
+          </div>
+        </div>
+
+        <nav
+          className="flex-1 space-y-1 px-3 py-2"
+          aria-label="Tenant navigation"
+        >
+          {NAV_ITEMS.map((item) => {
+            const active = isActive(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${FOCUS} ${
+                  active
+                    ? "bg-teal-50 text-teal-800"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                <item.icon
+                  className={`h-4 w-4 ${active ? "text-teal-600" : "text-slate-400"}`}
+                />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <Link
+          href="/tenant-dashboard/profile"
+          className={`m-3 flex items-center gap-3 rounded-xl border border-slate-200 p-3 hover:bg-slate-50 ${FOCUS}`}
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white">
+            {initial}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">
+              {props.name ?? "Tenant"}
+            </p>
+            <p className="truncate text-xs text-slate-500">
+              {props.subtitle ?? "Your profile"}
+            </p>
+          </div>
+        </Link>
+      </aside>
+
+      <div className="pb-24 lg:pb-10 lg:pl-60">
+        {/* Top bar */}
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/85 px-4 backdrop-blur sm:px-6 lg:px-8">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-white lg:hidden">
+            <Home className="h-4 w-4" />
+          </span>
+          <p className="text-sm font-medium text-slate-900">Documents</p>
+
+          <div className="ml-auto flex items-center gap-2">
+            <Link
+              href="/tenant-dashboard/notification"
+              aria-label="Notifications"
+              className={`flex h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 ${FOCUS}`}
+            >
+              <Bell className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/tenant-dashboard/profile"
+              aria-label="Profile"
+              className={`flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white lg:hidden ${FOCUS}`}
+            >
+              {initial}
+            </Link>
+          </div>
+        </header>
+
+        {props.children}
+      </div>
+
+      {/* Tab bar (mobile) */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        aria-label="Tenant navigation"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-5">
+          {NAV_ITEMS.filter((item) => item.mobile).map((item) => {
+            const active = isActive(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${FOCUS} ${
+                  active ? "text-teal-700" : "text-slate-500"
+                }`}
+              >
+                <item.icon className="h-5 w-5" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
 // =============================================================================
 // 5. SMALL UI PARTS
 // =============================================================================
@@ -272,6 +401,26 @@ function CategoryChip({ category }: { category: DocumentCategory }) {
   );
 }
 
+function FileBadge({
+  fileType,
+  size = "md",
+}: {
+  fileType?: string;
+  size?: "md" | "lg";
+}) {
+  const visual = fileVisual(fileType);
+  return (
+    <span
+      className={`flex shrink-0 flex-col items-center justify-center rounded-xl ${visual.tone} ${
+        size === "lg" ? "h-11 w-11" : "h-10 w-10"
+      }`}
+    >
+      <visual.icon className="h-5 w-5" />
+      <span className="text-[8px] font-bold leading-none">{visual.label}</span>
+    </span>
+  );
+}
+
 function Field(props: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
@@ -280,7 +429,7 @@ function Field(props: { label: string; hint?: string; children: ReactNode }) {
       </span>
       <div className="mt-1.5">{props.children}</div>
       {props.hint && (
-        <span className="mt-1 block text-[11px] text-slate-400">
+        <span className="mt-1 block text-[11px] text-slate-500">
           {props.hint}
         </span>
       )}
@@ -293,8 +442,6 @@ function Field(props: { label: string; hint?: string; children: ReactNode }) {
 // =============================================================================
 
 export default function DocumentsPage() {
-  const pathname = usePathname();
-
   const tenant = useTenantPortalStore((state) => state.tenant);
   const property = useTenantPortalStore((state) => state.property);
   const rawDocuments = useTenantPortalStore((state) => state.documents);
@@ -326,7 +473,7 @@ export default function DocumentsPage() {
     void fetchPortalData();
   }, [fetchPortalData]);
 
-  // ----- Counts (hero + chips sathi) -----
+  // ----- Counts (summary card + chips) -----
   const statusCounts = useMemo(() => {
     const counts: Record<DocumentStatus, number> = {
       Active: 0,
@@ -345,7 +492,7 @@ export default function DocumentsPage() {
     return counts;
   }, [documents]);
 
-  // ----- Search + filter (logic junach) -----
+  // ----- Search + filter (logic unchanged) -----
   const filteredDocuments = useMemo(() => {
     const query = search.trim().toLowerCase();
     return documents
@@ -363,7 +510,7 @@ export default function DocumentsPage() {
       );
   }, [documents, search, categoryFilter]);
 
-  // Esc dablyavar modal band
+  // Esc closes the modal
   useEffect(() => {
     if (!showUpload) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -499,144 +646,46 @@ export default function DocumentsPage() {
     window.open(document.fileUrl, "_blank", "noopener,noreferrer");
   }
 
-  const initial = (tenant?.name?.charAt(0) || "T").toUpperCase();
   const hasLocalFile = fileUrl.startsWith("data:");
-  const selectedVisual = fileVisual(fileType);
-
-  // ---------------------------------------------------------------------------
-  // Shell: sidebar + mobile tab bar
-  // ---------------------------------------------------------------------------
-  const shell = (content: ReactNode) => (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <style>{STYLES}</style>
-
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-slate-950 text-white lg:flex">
-        <div className="flex h-16 items-center gap-2.5 border-b border-white/10 px-5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white shadow-md shadow-teal-600/25">
-            <Home className="h-[18px] w-[18px]" />
-          </span>
-          <div className="leading-tight">
-            <p className="text-sm font-semibold text-white">RentalHub</p>
-            <p className="text-[11px] text-slate-500">Tenant portal</p>
-          </div>
-        </div>
-
-        <nav className="flex-1 space-y-0.5 p-3" aria-label="Tenant navigation">
-          <p className="px-3 pb-2 pt-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Menu
-          </p>
-          {NAV_ITEMS.map((item) => {
-            const active = isActive(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
-                }`}
-              >
-                <item.icon className="h-[18px] w-[18px]" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="m-3 flex items-center gap-3 rounded-xl border border-slate-200 p-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-600 to-emerald-500 text-sm font-bold text-white">
-            {initial}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-950">
-              {tenant?.name ?? "Tenant"}
-            </p>
-            <p className="truncate text-xs text-slate-500">
-              {tenant?.unit ?? "Tenant"}
-            </p>
-          </div>
-        </div>
-      </aside>
-
-      <div className="pb-24 lg:pb-10 lg:pl-64">{content}</div>
-
-      <nav
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 backdrop-blur-lg lg:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-        aria-label="Tenant navigation"
-      >
-        <div className="mx-auto grid max-w-lg grid-cols-5">
-          {NAV_ITEMS.filter((item) => item.mobile).map((item) => {
-            const active = isActive(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`relative flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold transition-colors ${
-                  active
-                    ? "text-teal-700"
-                    : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                {active && (
-                  <span className="absolute top-0 h-0.5 w-8 rounded-full bg-teal-600" />
-                )}
-                <item.icon className="h-5 w-5" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-    </div>
-  );
+  const needsRenewal = statusCounts.Expired + statusCounts["Expiring Soon"];
+  const shellProps = {
+    name: tenant?.name,
+    subtitle: tenant?.unit ?? tenant?.propertyName,
+  };
 
   // ----------------------------- LOADING -----------------------------
   if (loading && documents.length === 0) {
-    return shell(
-      <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
-        <Skeleton className="h-10 w-52 rounded-xl" />
-        <Skeleton className="h-44 w-full rounded-3xl" />
-        <Skeleton className="h-24 w-full rounded-2xl" />
-        <Skeleton className="h-80 w-full rounded-2xl" />
-      </div>,
+    return (
+      <PortalShell {...shellProps}>
+        <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+          <Skeleton className="h-10 w-52 rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-2xl" />
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-80 w-full rounded-2xl" />
+        </div>
+      </PortalShell>
     );
   }
 
-  return shell(
-    <>
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+  return (
+    <PortalShell {...shellProps}>
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         {/* ============================ HEADER ============================ */}
-        <header className="tp-rise flex items-center gap-3">
-          <Link
-            href="/tenant-dashboard"
-            aria-label="Back to dashboard"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-xs transition-colors hover:bg-slate-50 lg:hidden"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-
+        <div className="tp-rise flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <span className="hidden lg:inline">Tenant portal</span>
-              <span className="hidden text-slate-300 lg:inline">/</span>
-              <span>Documents</span>
-            </p>
-            <h1 className="truncate text-lg font-semibold tracking-tight text-slate-950 sm:text-2xl">
+            <p className="text-sm text-slate-500">Tenant portal</p>
+            <h1 className="mt-0.5 text-2xl font-semibold tracking-tight sm:text-3xl">
               Documents
             </h1>
           </div>
 
-          <div className="ml-auto flex gap-2">
+          <div className="flex gap-2">
             <button
               type="button"
               aria-label="Refresh documents"
               onClick={() => void handleRefresh()}
               disabled={refreshing}
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS}`}
             >
               <RefreshCw
                 className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
@@ -646,17 +695,20 @@ export default function DocumentsPage() {
             <button
               type="button"
               onClick={openUpload}
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-slate-900 px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-800"
+              className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-teal-700 ${FOCUS}`}
             >
               <UploadCloud className="h-4 w-4" />
               Upload
             </button>
           </div>
-        </header>
+        </div>
 
         {/* ============================ ALERTS ============================ */}
         {submitError && !showUpload && (
-          <div className="tp-rise flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <div
+            role="alert"
+            className="tp-rise flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          >
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span className="flex-1">{submitError}</span>
             <button
@@ -671,7 +723,10 @@ export default function DocumentsPage() {
         )}
 
         {submitSuccess && (
-          <div className="tp-rise flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <div
+            role="status"
+            className="tp-rise flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          >
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span className="flex-1">{submitSuccess}</span>
             <button
@@ -685,85 +740,105 @@ export default function DocumentsPage() {
           </div>
         )}
 
-        {/* ============================ HERO ============================ */}
+        {needsRenewal > 0 && (
+          <div
+            role="status"
+            className="tp-rise flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span className="flex-1">
+              {statusCounts.Expired > 0 && `${statusCounts.Expired} expired`}
+              {statusCounts.Expired > 0 &&
+                statusCounts["Expiring Soon"] > 0 &&
+                " and "}
+              {statusCounts["Expiring Soon"] > 0 &&
+                `${statusCounts["Expiring Soon"]} expiring soon`}
+              . Upload renewed copies to keep your records valid.
+            </span>
+            <button
+              type="button"
+              onClick={openUpload}
+              className={`cursor-pointer font-medium underline underline-offset-2 ${FOCUS}`}
+            >
+              Upload now
+            </button>
+          </div>
+        )}
+
+        {/* ============================ SUMMARY ============================ */}
         <section
-          className="tp-rise relative isolate overflow-hidden rounded-3xl bg-slate-950 p-5 text-white shadow-2xl shadow-slate-900/20 sm:p-7"
+          className="tp-rise relative isolate overflow-hidden rounded-2xl bg-white p-6 text-black ring-1 ring-slate-200 sm:p-7"
           style={delay(60)}
         >
-          <div className="pointer-events-none absolute -left-20 -top-24 -z-10 h-72 w-72 rounded-full bg-teal-500/30 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-28 right-10 -z-10 h-72 w-72 rounded-full bg-emerald-500/20 blur-3xl" />
-          <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_at_top_right,black_20%,transparent_70%)]" />
+          <div className="pointer-events-none absolute -right-20 -top-24 -z-10 h-64 w-64 rounded-full bg-teal-400/10 blur-2xl" />
 
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-900 ring-1 ring-slate-200">
                 <FolderOpen className="h-6 w-6" />
               </span>
+
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-200">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
                   Your documents
                 </p>
-                <p className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+
+                <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-slate-950 sm:text-4xl">
                   {documents.length}{" "}
-                  {documents.length === 1 ? "document" : "documents"}
+                  <span className="text-xl font-medium text-slate-500 sm:text-2xl">
+                    {documents.length === 1 ? "document" : "documents"}
+                  </span>
                 </p>
-                <p className="mt-0.5 text-sm text-slate-400">
+
+                <p className="mt-1 text-sm text-slate-500">
                   Lease, identity and property documents
                 </p>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={openUpload}
-              className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-950 shadow-lg shadow-black/20 transition-colors hover:bg-teal-50"
-            >
-              <UploadCloud className="h-4 w-4" />
-              Upload document
-            </button>
-          </div>
-
-          <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
-            {(
-              [
-                { key: "Active", icon: ShieldCheck, tone: "text-emerald-300" },
-                {
-                  key: "Expiring Soon",
-                  icon: CalendarClock,
-                  tone: "text-amber-300",
-                },
-                { key: "Expired", icon: AlertTriangle, tone: "text-rose-300" },
-              ] as const
-            ).map((item) => (
-              <div
-                key={item.key}
-                className="flex items-center gap-2.5 rounded-2xl bg-white/[0.06] p-3 ring-1 ring-inset ring-white/10"
-              >
-                <span
-                  className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 sm:flex ${item.tone}`}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:w-[26rem]">
+              {(
+                [
+                  {
+                    key: "Active",
+                    icon: ShieldCheck,
+                    tone: "text-emerald-600",
+                  },
+                  {
+                    key: "Expiring Soon",
+                    icon: CalendarClock,
+                    tone: "text-amber-600",
+                  },
+                  {
+                    key: "Expired",
+                    icon: AlertTriangle,
+                    tone: "text-rose-600",
+                  },
+                ] as const
+              ).map((item) => (
+                <div
+                  key={item.key}
+                  className="rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200 transition-colors hover:bg-slate-100"
                 >
-                  <item.icon className="h-4 w-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-lg font-semibold tabular-nums leading-none">
+                  <item.icon className={`h-4 w-4 ${item.tone}`} />
+
+                  <p className="mt-2 text-xl font-semibold tabular-nums leading-none text-slate-950">
                     {statusCounts[item.key]}
-                  </span>
-                  <span
-                    className={`mt-1 block truncate text-[11px] ${item.tone}`}
+                  </p>
+
+                  <p
+                    className={`mt-1 truncate text-[11px] font-medium ${item.tone}`}
                   >
                     {item.key}
-                  </span>
-                </span>
-              </div>
-            ))}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
         {/* ===================== SEARCH + CATEGORY ===================== */}
-        <section
-          className="tp-rise space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_16px_-8px_rgba(15,23,42,0.08)]"
-          style={delay(120)}
-        >
+        <section className={`${CARD} tp-rise space-y-3 p-4`} style={delay(120)}>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -785,7 +860,7 @@ export default function DocumentsPage() {
             )}
           </div>
 
-          {/* Category chips — mobile var adva scroll */}
+          {/* Category chips: scroll sideways on mobile */}
           <div
             className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]"
             role="tablist"
@@ -801,9 +876,9 @@ export default function DocumentsPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setCategoryFilter(item)}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${FOCUS} ${
                     active
-                      ? "bg-slate-900 text-white"
+                      ? "bg-teal-600 text-white"
                       : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
                   }`}
                 >
@@ -812,7 +887,7 @@ export default function DocumentsPage() {
                     className={`rounded-full px-1.5 text-[10px] tabular-nums ${
                       active
                         ? "bg-white/20 text-white"
-                        : "bg-slate-100 text-slate-500"
+                        : "bg-slate-100 text-slate-600"
                     }`}
                   >
                     {count}
@@ -824,13 +899,10 @@ export default function DocumentsPage() {
         </section>
 
         {/* ============================ LIST ============================ */}
-        <section
-          className="tp-rise rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_16px_-8px_rgba(15,23,42,0.08)]"
-          style={delay(180)}
-        >
+        <section className={`${CARD} tp-rise`} style={delay(180)}>
           <div className="flex items-center justify-between gap-3 px-5 pt-5">
             <div>
-              <h2 className="text-[15px] font-semibold tracking-tight text-slate-950">
+              <h2 className="text-base font-semibold tracking-tight">
                 Document list
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -847,30 +919,22 @@ export default function DocumentsPage() {
               <ul className="mt-4 divide-y divide-slate-100 border-t border-slate-100 md:hidden">
                 {filteredDocuments.map((document) => {
                   const id = getDocumentId(document);
-                  const visual = fileVisual(document.fileType);
                   return (
                     <li
                       key={id ?? `${document.title}-${document.fileUrl}`}
                       className="flex gap-3 px-5 py-4"
                     >
-                      <span
-                        className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl ${visual.tone}`}
-                      >
-                        <visual.icon className="h-5 w-5" />
-                        <span className="text-[8px] font-bold leading-none">
-                          {visual.label}
-                        </span>
-                      </span>
+                      <FileBadge fileType={document.fileType} size="lg" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="truncate text-sm font-semibold text-slate-950">
+                          <p className="truncate text-sm font-semibold">
                             {document.title}
                           </p>
                           <StatusChip status={statusOf(document)} />
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2">
                           <CategoryChip category={document.category} />
-                          <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
                             <CalendarDays className="h-3 w-3" />
                             {document.expiryDate
                               ? `Expires ${formatDate(document.expiryDate)}`
@@ -882,7 +946,7 @@ export default function DocumentsPage() {
                         type="button"
                         aria-label={`Download ${document.title}`}
                         onClick={() => openDocument(document)}
-                        className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl border border-slate-200 text-slate-700 transition-colors hover:bg-slate-50"
+                        className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl border border-slate-300 text-slate-700 transition-colors hover:bg-slate-50 ${FOCUS}`}
                       >
                         <Download className="h-4 w-4" />
                       </button>
@@ -894,7 +958,7 @@ export default function DocumentsPage() {
               {/* ----- Desktop: table ----- */}
               <div className="mt-4 hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-y border-slate-100 bg-slate-50/70 text-[11px] font-medium text-slate-500">
+                  <thead className="border-y border-slate-100 bg-slate-50 text-xs text-slate-500">
                     <tr>
                       <th className="py-2.5 pl-5 pr-3 font-medium">Document</th>
                       <th className="px-3 py-2.5 font-medium">Category</th>
@@ -910,24 +974,16 @@ export default function DocumentsPage() {
                   <tbody className="divide-y divide-slate-100">
                     {filteredDocuments.map((document) => {
                       const id = getDocumentId(document);
-                      const visual = fileVisual(document.fileType);
                       return (
                         <tr
                           key={id ?? `${document.title}-${document.fileUrl}`}
-                          className="transition-colors hover:bg-slate-50/70"
+                          className="transition-colors hover:bg-slate-50"
                         >
                           <td className="py-3.5 pl-5 pr-3">
                             <div className="flex items-center gap-3">
-                              <span
-                                className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl ${visual.tone}`}
-                              >
-                                <visual.icon className="h-4 w-4" />
-                                <span className="text-[8px] font-bold leading-none">
-                                  {visual.label}
-                                </span>
-                              </span>
+                              <FileBadge fileType={document.fileType} />
                               <div className="min-w-0">
-                                <p className="truncate font-medium text-slate-950">
+                                <p className="truncate font-medium">
                                   {document.title}
                                 </p>
                                 <p className="max-w-[260px] truncate text-xs text-slate-500">
@@ -942,17 +998,17 @@ export default function DocumentsPage() {
                           <td className="px-3 py-3.5">
                             <StatusChip status={statusOf(document)} />
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3.5 text-slate-600">
+                          <td className="whitespace-nowrap px-3 py-3.5 text-slate-700">
                             {document.expiryDate ? (
                               <>
-                                <span className="text-xs text-slate-400">
+                                <span className="text-xs text-slate-500">
                                   Expires{" "}
                                 </span>
                                 {formatDate(document.expiryDate)}
                               </>
                             ) : (
                               <>
-                                <span className="text-xs text-slate-400">
+                                <span className="text-xs text-slate-500">
                                   Added{" "}
                                 </span>
                                 {formatDate(document.createdAt)}
@@ -964,7 +1020,7 @@ export default function DocumentsPage() {
                               type="button"
                               aria-label={`Download ${document.title}`}
                               onClick={() => openDocument(document)}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 ${FOCUS}`}
                             >
                               <Download className="h-3.5 w-3.5" />
                               {document.fileUrl?.startsWith("data:")
@@ -981,7 +1037,7 @@ export default function DocumentsPage() {
             </>
           ) : (
             <div className="p-5">
-              <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-5 py-12 text-center">
+              <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 py-12 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-xs ring-1 ring-slate-200">
                   <FileText className="h-5 w-5 text-slate-400" />
                 </span>
@@ -999,7 +1055,7 @@ export default function DocumentsPage() {
                         setSearch("");
                         setCategoryFilter("All");
                       }}
-                      className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className={`cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 ${FOCUS}`}
                     >
                       Clear filters
                     </button>
@@ -1007,7 +1063,7 @@ export default function DocumentsPage() {
                   <button
                     type="button"
                     onClick={openUpload}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 ${FOCUS}`}
                   >
                     <UploadCloud className="h-3.5 w-3.5" />
                     Upload document
@@ -1017,12 +1073,12 @@ export default function DocumentsPage() {
             </div>
           )}
         </section>
-      </div>
+      </main>
 
       {/* ============================ UPLOAD MODAL ============================ */}
       {showUpload && (
         <div
-          className="tp-fade fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/60 sm:items-center sm:p-4"
+          className="tp-fade fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/50 sm:items-center sm:p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeUpload();
           }}
@@ -1032,7 +1088,7 @@ export default function DocumentsPage() {
         >
           <div className="tp-sheet flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl">
             {/* Modal header */}
-            <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
                   <UploadCloud className="h-5 w-5" />
@@ -1040,7 +1096,7 @@ export default function DocumentsPage() {
                 <div>
                   <h2
                     id="upload-title"
-                    className="text-base font-semibold text-slate-950"
+                    className="text-base font-semibold text-slate-900"
                   >
                     Upload document
                   </h2>
@@ -1054,7 +1110,7 @@ export default function DocumentsPage() {
                 aria-label="Close upload form"
                 onClick={closeUpload}
                 disabled={submitting}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 ${FOCUS}`}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1066,7 +1122,10 @@ export default function DocumentsPage() {
               className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6"
             >
               {submitError && (
-                <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+                >
                   <AlertCircle className="h-4 w-4 shrink-0" />
                   {submitError}
                 </div>
@@ -1075,18 +1134,9 @@ export default function DocumentsPage() {
               {/* File drop zone */}
               {hasLocalFile ? (
                 <div className="flex items-center gap-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-3.5">
-                  <span
-                    className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl ${selectedVisual.tone}`}
-                  >
-                    <selectedVisual.icon className="h-5 w-5" />
-                    <span className="text-[8px] font-bold leading-none">
-                      {selectedVisual.label}
-                    </span>
-                  </span>
+                  <FileBadge fileType={fileType} size="lg" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-950">
-                      {fileName}
-                    </p>
+                    <p className="truncate text-sm font-semibold">{fileName}</p>
                     <p className="flex items-center gap-1 text-xs text-teal-700">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Ready to upload
@@ -1096,14 +1146,14 @@ export default function DocumentsPage() {
                     type="button"
                     aria-label="Remove selected file"
                     onClick={clearSelectedFile}
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-900"
+                    className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-900 ${FOCUS}`}
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
               ) : (
-                <label className="flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 px-4 py-7 text-center transition-colors hover:border-teal-400 hover:bg-teal-50/40">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-slate-200">
+                <label className="flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-7 text-center transition-colors focus-within:border-teal-500 hover:border-teal-400 hover:bg-teal-50/40">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-xs ring-1 ring-slate-200">
                     <UploadCloud className="h-5 w-5 text-teal-600" />
                   </span>
                   <span className="mt-3 text-sm font-semibold text-slate-900">
@@ -1123,7 +1173,7 @@ export default function DocumentsPage() {
 
               {!hasLocalFile && (
                 <>
-                  <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-wider text-slate-500">
                     <span className="h-px flex-1 bg-slate-200" />
                     or
                     <span className="h-px flex-1 bg-slate-200" />
@@ -1196,7 +1246,7 @@ export default function DocumentsPage() {
 
             {/* Modal footer */}
             <div
-              className="flex gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:px-6"
+              className="flex gap-3 border-t border-slate-100 bg-slate-50 px-5 py-4 sm:px-6"
               style={{
                 paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
               }}
@@ -1213,7 +1263,7 @@ export default function DocumentsPage() {
               <Button
                 type="submit"
                 form="upload-form"
-                className="h-11 flex-1 rounded-xl bg-slate-900 font-semibold text-white hover:bg-slate-800"
+                className="h-11 flex-1 rounded-xl bg-teal-600 font-semibold text-white hover:bg-teal-700"
                 disabled={submitting}
               >
                 {submitting ? (
@@ -1227,6 +1277,6 @@ export default function DocumentsPage() {
           </div>
         </div>
       )}
-    </>,
+    </PortalShell>
   );
 }

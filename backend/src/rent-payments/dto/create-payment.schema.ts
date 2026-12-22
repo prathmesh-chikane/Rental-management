@@ -16,6 +16,7 @@ export const PAYMENT_METHODS = [
 ] as const;
 
 export const createPaymentSchema = z.object({
+    tenantId: z.string().trim().optional(),
     tenantName: z
         .string()
         .trim()
@@ -51,6 +52,7 @@ export const createPaymentSchema = z.object({
     receiptImage: z
         .string()
         .optional(),
+    submittedByTenant: z.boolean().optional(),
 });
 
 export const updatePaymentSchema = createPaymentSchema.partial();

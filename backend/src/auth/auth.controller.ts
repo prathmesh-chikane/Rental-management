@@ -23,6 +23,7 @@ export class AuthController {
       password: string;
       phone: string;
       propertyName?: string;
+      propertyId?: string;
       unit?: string;
       wing?: string;
       aadhaarNumber?: string;

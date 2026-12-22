@@ -10,12 +10,14 @@ import { Button } from "@/components/ui/button";
 
 export default function TenantPaymentForm({
   tenantName,
+  tenantId,
   propertyName,
   unit,
   defaultAmount = 0,
   onSuccess,
 }: {
   tenantName?: string;
+  tenantId?: string;
   propertyName?: string;
   unit?: string;
   defaultAmount?: number;
@@ -62,6 +64,7 @@ export default function TenantPaymentForm({
     setSubmitting(true);
     try {
       await api.post("/rent-payments", {
+        tenantId,
         tenantName: tenantName || "Tenant",
         propertyName: propertyName || "Property",
         unit: unit || "Unit",

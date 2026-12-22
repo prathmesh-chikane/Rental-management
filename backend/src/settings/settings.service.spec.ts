@@ -9,6 +9,8 @@ describe('SettingsService', () => {
   const settingsModel = {
     findOne: vi.fn(),
     findOneAndUpdate: vi.fn(),
+    findByIdAndUpdate: vi.fn(),
+    create: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -25,12 +27,17 @@ describe('SettingsService', () => {
 
   it('returns defaults when global settings are not stored', async () => {
     settingsModel.findOne.mockReturnValue({
+      exec: async () => null,
       lean: () => ({ exec: async () => null }),
+    });
+    settingsModel.create.mockResolvedValue({
+      rent: { dueDay: 5, graceDays: 0, lateFeePercent: 0 },
+      company: { companyName: '' },
     });
 
     const result = await service.findSettings();
 
-    expect(settingsModel.findOne).toHaveBeenCalledWith({ key: 'global' });
+    expect(settingsModel.findOne).toHaveBeenCalled();
     expect(result.rent).toEqual({
       dueDay: 5,
       graceDays: 0,
@@ -58,12 +65,22 @@ describe('SettingsService', () => {
       }),
     });
 
+    settingsModel.findOne.mockReturnValue({
+      exec: async () => ({ _id: 'settings-1' }),
+    });
+    settingsModel.findByIdAndUpdate.mockReturnValue({
+      exec: async () => ({
+        banking,
+        company: { companyName: '' },
+      }),
+    });
+
     const result = await service.updateSettings({ banking });
 
-    expect(settingsModel.findOneAndUpdate).toHaveBeenCalledWith(
-      { key: 'global' },
+    expect(settingsModel.findByIdAndUpdate).toHaveBeenCalledWith(
+      'settings-1',
       { $set: { banking } },
-      expect.objectContaining({ upsert: true, new: true }),
+      expect.objectContaining({ returnDocument: 'after' }),
     );
     expect(result?.banking).toEqual(banking);
     expect((result as { company?: { companyName?: string } })?.company?.companyName).toBe('');

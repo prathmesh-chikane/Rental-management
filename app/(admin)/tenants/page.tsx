@@ -16,7 +16,13 @@
 //  4. Small UI parts 5. Main page      6. UI (JSX)
 // =============================================================================
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   AlertCircle,
   Calendar,
@@ -211,9 +217,12 @@ function formatAadhaar(value: string): string {
 function getAadhaarError(value: string): string {
   const digits = value.replace(/\D/g, "");
   if (digits.length === 0) return "Aadhaar number is required.";
-  if (digits.length !== 12) return `Aadhaar must be exactly 12 digits (you entered ${digits.length}).`;
+  if (/^XXXX-XXXX-\d{4}$/i.test(value.trim())) return "";
+  if (digits.length !== 12)
+    return `Aadhaar must be exactly 12 digits (you entered ${digits.length}).`;
   if (!/^[2-9]/.test(digits)) return "Aadhaar number cannot start with 0 or 1.";
-  if (!passesVerhoeff(digits)) return "This is not a valid Aadhaar number (checksum failed).";
+  if (!passesVerhoeff(digits))
+    return "This is not a valid Aadhaar number.";
   return "";
 }
 
@@ -296,7 +305,9 @@ function InfoItem({
 }) {
   return (
     <div className={`space-y-1 ${className}`}>
-      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        {label}
+      </p>
       <div className="flex items-center gap-1.5 font-medium text-slate-800 break-all">
         {icon}
         {children}
@@ -304,6 +315,45 @@ function InfoItem({
     </div>
   );
 }
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// API kontihi shape deu shakto:
+// [..], { data: [..] }, { tenants: [..] }, { data: { tenants: [..] } }
+function toTenantList(res: unknown): Tenant[] {
+  const r = res as any;
+  const rows: any[] = Array.isArray(r)
+    ? r
+    : Array.isArray(r?.data)
+      ? r.data
+      : Array.isArray(r?.tenants)
+        ? r.tenants
+        : Array.isArray(r?.data?.tenants)
+          ? r.data.tenants
+          : [];
+
+  return rows.map((row) => ({
+    _id: String(row._id ?? row.id ?? ""),
+    name: row.name ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? "",
+    emergencyContact: row.emergencyContact ?? "",
+    propertyName: row.propertyName ?? row.property?.name ?? "",
+    unit: row.unit ?? "",
+    wing: row.wing ?? "",
+    monthlyRent: Number(row.monthlyRent ?? row.rent ?? 0),
+    securityDeposit: Number(row.securityDeposit ?? 0),
+    moveInDate: row.moveInDate ?? row.leaseStartDate ?? "",
+    leaseEndDate: row.leaseEndDate ?? "",
+    aadhaarNumber: row.aadhaarNumber ?? "",
+    policeVerification: row.policeVerification ?? "Pending",
+    status:
+      String(row.status ?? "active").toLowerCase() === "inactive"
+        ? "inactive"
+        : "active",
+    notes: row.notes ?? "",
+  }));
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 // =============================================================================
 // 5. MAIN PAGE
@@ -351,7 +401,9 @@ export default function TenantsPage() {
   const loadData = useCallback(async () => {
     // 1) Properties aana (/properties)
     try {
-      const response = await api.get<Property[] | { data: Property[] }>("/properties");
+      const response = await api.get<Property[] | { data: Property[] }>(
+        "/properties",
+      );
       const list = Array.isArray(response) ? response : (response?.data ?? []);
 
       const mapped: PropertyOption[] = list.map(cleanProperty).map((p) => {
@@ -376,13 +428,15 @@ export default function TenantsPage() {
 
     // 2) Tenants aana (/tenants)
     try {
-      const response = await api.get<Tenant[] | { data: Tenant[] }>("/tenants");
-      const list = Array.isArray(response) ? response : (response?.data ?? []);
+      const response = await api.get<unknown>("/tenants");
+      console.log("GET /tenants response:", response);
+      const list = toTenantList(response);
 
       // Database madhe jasa aahe tasach dakhva (rikama asel tar rikama)
       setTenants(list);
       saveToLocal(list);
-    } catch {
+    } catch (error) {
+      console.error("GET /tenants failed:", error);
       // Fakta server band asel tevhach local cache vapra
       setTenants(readFromLocal());
     } finally {
@@ -413,13 +467,15 @@ export default function TenantsPage() {
     const missing: string[] = [];
     const f = formData;
     if (f.name.trim().length < 3) missing.push("Full name");
-    if (!/^[6-9][0-9]{9}$/.test(cleanPhone(f.phone))) missing.push("Valid mobile number");
+    if (!/^[6-9][0-9]{9}$/.test(cleanPhone(f.phone)))
+      missing.push("Valid mobile number");
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) missing.push("Email address");
     if (!f.emergencyContact.trim()) missing.push("Emergency contact");
     if (!f.propertyName) missing.push("Property");
     if (!f.unit.trim()) missing.push("Flat / Unit number");
     if (!(Number(f.monthlyRent) > 0)) missing.push("Monthly rent");
-    if (!f.securityDeposit.trim() || Number(f.securityDeposit) < 0) missing.push("Security deposit");
+    if (!f.securityDeposit.trim() || Number(f.securityDeposit) < 0)
+      missing.push("Security deposit");
     if (!f.moveInDate) missing.push("Move-in date");
     if (!f.leaseEndDate || new Date(f.leaseEndDate) <= new Date(f.moveInDate)) {
       missing.push("Valid lease expiry date");
@@ -434,7 +490,8 @@ export default function TenantsPage() {
   // 5D. UNITS (vacant unit dropdown)
   // ---------------------------------------------------------------------------
 
-  const findPropertyId = (name: string) => properties.find((p) => p.name === name)?.id ?? "";
+  const findPropertyId = (name: string) =>
+    properties.find((p) => p.name === name)?.id ?? "";
   const selectedPropertyId = findPropertyId(formData.propertyName);
   const unitOptions =
     unitsForProperty?.propertyId === selectedPropertyId
@@ -454,9 +511,13 @@ export default function TenantsPage() {
     let cancelled = false;
 
     api
-      .get<unknown[] | { data: unknown[] }>(`/properties/${selectedPropertyId}/units`)
+      .get<unknown[] | { data: unknown[] }>(
+        `/properties/${selectedPropertyId}/units`,
+      )
       .then((response) => {
-        const rows = Array.isArray(response) ? response : (response?.data ?? []);
+        const rows = Array.isArray(response)
+          ? response
+          : (response?.data ?? []);
         const list = rows.map((row): UnitOption => {
           const r = (row ?? {}) as Record<string, unknown>;
           return {
@@ -467,7 +528,10 @@ export default function TenantsPage() {
           };
         });
         if (!cancelled) {
-          setUnitsForProperty({ propertyId: selectedPropertyId, options: list });
+          setUnitsForProperty({
+            propertyId: selectedPropertyId,
+            options: list,
+          });
         }
       })
       .catch(() => {
@@ -509,8 +573,10 @@ export default function TenantsPage() {
       isRealId(newPropertyId) &&
       newPropertyId === selectedPropertyId &&
       unitOptions.some((u) => u.unitNumber === next.unit);
-    const oldAssigned = old !== null && old.status === "active" && isRealId(oldPropertyId);
-    const sameUnit = oldAssigned && oldPropertyId === newPropertyId && old?.unit === next.unit;
+    const oldAssigned =
+      old !== null && old.status === "active" && isRealId(oldPropertyId);
+    const sameUnit =
+      oldAssigned && oldPropertyId === newPropertyId && old?.unit === next.unit;
 
     // 1) Aadhi navin unit ghya (dusryane ghetla asel tar ithe error yeil)
     if (wantAssigned) {
@@ -520,7 +586,9 @@ export default function TenantsPage() {
           { tenantId },
         );
       } catch (error) {
-        return error instanceof Error ? error.message : "Could not assign this unit. Please choose another.";
+        return error instanceof Error
+          ? error.message
+          : "Could not assign this unit. Please choose another.";
       }
     }
 
@@ -543,7 +611,10 @@ export default function TenantsPage() {
     setProperties((prev) =>
       prev.map((prop) => {
         if (prop.name !== propertyName) return prop;
-        const occupied = Math.max(0, Math.min(prop.totalUnits, prop.occupied + delta));
+        const occupied = Math.max(
+          0,
+          Math.min(prop.totalUnits, prop.occupied + delta),
+        );
         const vacant = prop.totalUnits - occupied;
         return { ...prop, occupied, vacant, isAvailable: vacant > 0 };
       }),
@@ -555,7 +626,10 @@ export default function TenantsPage() {
   // ---------------------------------------------------------------------------
 
   // Ek field badalto + tya field cha error kadhto
-  const setField = <K extends keyof TenantForm>(field: K, value: TenantForm[K]) => {
+  const setField = <K extends keyof TenantForm>(
+    field: K,
+    value: TenantForm[K],
+  ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: "" }));
   };
@@ -583,7 +657,10 @@ export default function TenantsPage() {
       });
     } else {
       // Create mode: pahili available property aapoaap nivda
-      const firstAvailable = properties.find((p) => p.isAvailable)?.name || properties[0]?.name || "";
+      const firstAvailable =
+        properties.find((p) => p.isAvailable)?.name ||
+        properties[0]?.name ||
+        "";
       setEditingId(null);
       setFormData({ ...INITIAL_FORM, propertyName: firstAvailable });
     }
@@ -616,11 +693,15 @@ export default function TenantsPage() {
       if (!formData.phone.trim()) {
         newErrors.phone = "Phone number is required.";
       } else if (!/^[6-9][0-9]{9}$/.test(cleanPhone(formData.phone))) {
-        newErrors.phone = "Enter a valid 10-digit mobile number (starts with 6-9).";
+        newErrors.phone =
+          "Enter a valid 10-digit mobile number (starts with 6-9).";
       }
 
       // Email (optional, pan dilela asel tar barobar pahije)
-      if (formData.email.trim() && !/^\S+@\S+\.\S+$/.test(formData.email.trim())) {
+      if (
+        formData.email.trim() &&
+        !/^\S+@\S+\.\S+$/.test(formData.email.trim())
+      ) {
         newErrors.email = "Enter a valid email address (e.g. name@domain.com).";
       }
     }
@@ -630,9 +711,12 @@ export default function TenantsPage() {
       if (!formData.propertyName) {
         newErrors.propertyName = "Please select an available property.";
       } else {
-        const selected = properties.find((p) => p.name === formData.propertyName);
+        const selected = properties.find(
+          (p) => p.name === formData.propertyName,
+        );
         if (selected && !selected.isAvailable && !editingId) {
-          newErrors.propertyName = "This property is 100% occupied. Please select an available property.";
+          newErrors.propertyName =
+            "This property is 100% occupied. Please select an available property.";
         }
       }
 
@@ -641,7 +725,10 @@ export default function TenantsPage() {
         newErrors.unit = hasRealUnits
           ? "Please select a vacant unit."
           : "Flat / Unit number is required (e.g. Flat 302).";
-      } else if (hasRealUnits && !selectableUnits.some((u) => u.unitNumber === formData.unit)) {
+      } else if (
+        hasRealUnits &&
+        !selectableUnits.some((u) => u.unitNumber === formData.unit)
+      ) {
         newErrors.unit = "Please select a vacant unit from the list.";
       }
     }
@@ -650,13 +737,15 @@ export default function TenantsPage() {
       // Rent
       const rent = Number(formData.monthlyRent);
       if (!formData.monthlyRent || isNaN(rent) || rent <= 0) {
-        newErrors.monthlyRent = "Enter a valid monthly rent amount (greater than ₹0).";
+        newErrors.monthlyRent =
+          "Enter a valid monthly rent amount (greater than ₹0).";
       }
 
       // Deposit
       if (
         formData.securityDeposit &&
-        (isNaN(Number(formData.securityDeposit)) || Number(formData.securityDeposit) < 0)
+        (isNaN(Number(formData.securityDeposit)) ||
+          Number(formData.securityDeposit) < 0)
       ) {
         newErrors.securityDeposit = "Security deposit cannot be negative.";
       }
@@ -666,7 +755,8 @@ export default function TenantsPage() {
         newErrors.leaseEndDate = "Select the move-in date first.";
       } else if (formData.moveInDate && formData.leaseEndDate) {
         if (new Date(formData.leaseEndDate) <= new Date(formData.moveInDate)) {
-          newErrors.leaseEndDate = "Lease end date must be after the move-in date.";
+          newErrors.leaseEndDate =
+            "Lease end date must be after the move-in date.";
         }
       }
     }
@@ -678,7 +768,8 @@ export default function TenantsPage() {
         if (aadhaarError) newErrors.aadhaarNumber = aadhaarError;
       }
       if (formData.policeVerification === "Verified" && !isProfileComplete) {
-        newErrors.policeVerification = "Complete all tenant information before marking as Verified.";
+        newErrors.policeVerification =
+          "Complete all tenant information before marking as Verified.";
       }
     }
 
@@ -692,7 +783,8 @@ export default function TenantsPage() {
   };
 
   const handleNextStep = () => {
-    if (validateStep(currentStep)) setCurrentStep((prev) => Math.min(prev + 1, 4));
+    if (validateStep(currentStep))
+      setCurrentStep((prev) => Math.min(prev + 1, 4));
   };
 
   const handlePrevStep = () => {
@@ -712,20 +804,30 @@ export default function TenantsPage() {
   // ---------------------------------------------------------------------------
 
   // Tenant update karto. Error asel tar message deto, nahi tar "".
-  const updateTenant = async (id: string, payload: TenantPayload): Promise<string> => {
+  const updateTenant = async (
+    id: string,
+    payload: TenantPayload,
+  ): Promise<string> => {
     const oldTenant = tenants.find((t) => t._id === id) ?? null;
 
     // Aadhi tenant la nivadlela unit dya. Dusryane ghetla asel tar ithech thambava.
     const unitError = await applyUnitChange(oldTenant, payload, id);
     if (unitError) return unitError;
 
+    let saved: Partial<Tenant> = {};
     try {
-      await api.put(`/tenants/${id}`, payload);
-    } catch {
-      // Server band asel tar fakta local madhe save hoil
+      const res = await api.put<Tenant | { data?: Tenant }>(`/tenants/${id}`, payload);
+      saved = (res && typeof res === "object" && "data" in res && res.data ? res.data : res) as Partial<Tenant>;
+    } catch (error) {
+      console.error("PUT /tenants failed:", error);
+      return error instanceof Error
+        ? error.message
+        : "Could not save changes to the server.";
     }
 
-    const updatedList = tenants.map((t) => (t._id === id ? { ...t, ...payload } : t));
+    const updatedList = tenants.map((t) =>
+      t._id === id ? { ...t, ...payload, ...saved } : t,
+    );
     setTenants(updatedList);
     saveToLocal(updatedList);
 
@@ -742,12 +844,20 @@ export default function TenantsPage() {
     let newId = `t-${Date.now()}`; // server band asel tar temporary id
 
     try {
-      const response = await api.post<Tenant | { data: Tenant }>("/tenants", payload);
-      const created =
-        response && "data" in response && response.data ? response.data : (response as Tenant);
+      const response = await api.post<Tenant | { data: Tenant }>(
+        "/tenants",
+        payload,
+      );
+      console.log("POST /tenants response:", response);
+      const created = (
+        response && "data" in response && response.data
+          ? response.data
+          : response
+      ) as (Tenant & { id?: string }) | null;
+      const createdId = created?._id || created?.id;
 
-      if (created?._id) {
-        newId = created._id;
+      if (createdId) {
+        newId = createdId;
 
         // Navin tenant la unit dya. Fail zale tar tenant parat delete kara.
         const unitError = await applyUnitChange(null, payload, newId);
@@ -760,14 +870,20 @@ export default function TenantsPage() {
           return unitError;
         }
       }
-    } catch {
-      // Server band asel tar fakta local madhe save hoil
+    } catch (error) {
+      // Save fail zale tar user la dakhva. Fakta local madhe save karu nako,
+      // karan reload var te gayab hote.
+      console.error("POST /tenants failed:", error);
+      return error instanceof Error
+        ? error.message
+        : "Could not save this tenant to the server.";
     }
 
     const updatedList = [{ _id: newId, ...payload }, ...tenants];
     setTenants(updatedList);
     saveToLocal(updatedList);
     changeOccupied(payload.propertyName, +1);
+    void loadData(); // server var jase aahe tase parat ghya
     return "";
   };
 
@@ -825,7 +941,9 @@ export default function TenantsPage() {
       await api.delete(`/tenants/${id}`);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Could not delete this tenant.";
+        error instanceof Error
+          ? error.message
+          : "Could not delete this tenant.";
       window.alert(message);
       return;
     }
@@ -858,7 +976,10 @@ export default function TenantsPage() {
   const totalPages = Math.ceil(filteredTenants.length / itemsPerPage);
   const safePage = totalPages > 0 ? Math.min(currentPage, totalPages) : 1;
   const startIndex = (safePage - 1) * itemsPerPage;
-  const paginatedTenants = filteredTenants.slice(startIndex, startIndex + itemsPerPage);
+  const paginatedTenants = filteredTenants.slice(
+    startIndex,
+    startIndex + itemsPerPage,
+  );
 
   const activeCount = tenants.filter((t) => t.status === "active").length;
 
@@ -885,11 +1006,13 @@ export default function TenantsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">
-            Tenants Directory
+            Tenants
           </h1>
           <p className="mt-1.5 text-base font-semibold text-slate-500">
             {tenants.length} Total Registered Tenants ·{" "}
-            <span className="font-bold text-emerald-600">{activeCount} Active Leases</span>
+            <span className="font-bold text-emerald-600">
+              {activeCount} Active Leases
+            </span>
           </p>
         </div>
 
@@ -901,7 +1024,9 @@ export default function TenantsPage() {
             disabled={refreshing}
             className="h-11 gap-2 border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+            />
             {refreshing ? "Refreshing..." : "Refresh"}
           </Button>
 
@@ -923,7 +1048,9 @@ export default function TenantsPage() {
           <div className="flex items-center justify-between border-b border-slate-100 pb-6">
             <div>
               <span className="inline-block rounded-lg bg-indigo-50 px-3 py-1 text-xs font-black uppercase tracking-wider text-indigo-700">
-                {editingId ? "Update Tenant Information" : "New Tenant Registration"}
+                {editingId
+                  ? "Update Tenant Information"
+                  : "New Tenant Registration"}
               </span>
               <h2 className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">
                 {editingId ? `Edit Profile: ${formData.name}` : "Add Tenant"}
@@ -967,9 +1094,13 @@ export default function TenantsPage() {
                     >
                       {isDone ? "✓" : step.num}
                     </span>
-                    <p className="truncate text-sm font-extrabold text-slate-900">{step.title}</p>
+                    <p className="truncate text-sm font-extrabold text-slate-900">
+                      {step.title}
+                    </p>
                   </div>
-                  <p className="mt-2 text-xs font-medium text-slate-500">{step.desc}</p>
+                  <p className="mt-2 text-xs font-medium text-slate-500">
+                    {step.desc}
+                  </p>
                 </div>
               );
             })}
@@ -1002,7 +1133,11 @@ export default function TenantsPage() {
                   />
                 </Field>
 
-                <Field label="Phone / Mobile Number" required error={errors.phone}>
+                <Field
+                  label="Phone / Mobile Number"
+                  required
+                  error={errors.phone}
+                >
                   <input
                     type="text"
                     placeholder="e.g. 9876543210"
@@ -1027,7 +1162,9 @@ export default function TenantsPage() {
                     type="text"
                     placeholder="e.g. Name (Relation): +91 XXXXX XXXXX"
                     value={formData.emergencyContact}
-                    onChange={(e) => setField("emergencyContact", e.target.value)}
+                    onChange={(e) =>
+                      setField("emergencyContact", e.target.value)
+                    }
                     className={inputClass(false)}
                   />
                 </Field>
@@ -1046,15 +1183,19 @@ export default function TenantsPage() {
               {/* Property cards */}
               <div>
                 <label className="mb-2 block text-sm font-bold text-slate-800">
-                  Choose Available Building / Project <span className="text-rose-500">*</span>
+                  Choose Available Building / Project{" "}
+                  <span className="text-rose-500">*</span>
                 </label>
                 {errors.propertyName && (
-                  <p className="mb-3 text-xs font-bold text-rose-600">{errors.propertyName}</p>
+                  <p className="mb-3 text-xs font-bold text-rose-600">
+                    {errors.propertyName}
+                  </p>
                 )}
 
                 {properties.length === 0 && (
                   <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-700">
-                    No properties found. Please add a property from the Properties page first.
+                    No properties found. Please add a property from the
+                    Properties page first.
                   </p>
                 )}
 
@@ -1072,12 +1213,18 @@ export default function TenantsPage() {
                           setFormData((prev) => ({
                             ...prev,
                             propertyName: prop.name,
-                            monthlyRent: String(prop.suggestedRent || prev.monthlyRent),
+                            monthlyRent: String(
+                              prop.suggestedRent || prev.monthlyRent,
+                            ),
                             // property badalli tar unit list pan badalte, mhanun unit reset
                             unit: changed ? "" : prev.unit,
                             wing: changed ? "" : prev.wing,
                           }));
-                          if (errors.propertyName) setErrors((prev) => ({ ...prev, propertyName: "" }));
+                          if (errors.propertyName)
+                            setErrors((prev) => ({
+                              ...prev,
+                              propertyName: "",
+                            }));
                         }}
                         className={`relative flex flex-col justify-between rounded-2xl border-2 p-4 transition-all ${!canSelect
                           ? "cursor-not-allowed border-slate-200 bg-slate-100/70 opacity-60"
@@ -1088,7 +1235,9 @@ export default function TenantsPage() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-base font-extrabold text-slate-900">{prop.name}</p>
+                            <p className="truncate text-base font-extrabold text-slate-900">
+                              {prop.name}
+                            </p>
                             {prop.location && (
                               <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-medium text-slate-500">
                                 <MapPin className="h-3 w-3" /> {prop.location}
@@ -1105,16 +1254,22 @@ export default function TenantsPage() {
                                 : "border-slate-300 bg-white"
                               }`}
                           >
-                            {isSelected && <Check className="h-4 w-4 stroke-[3]" />}
+                            {isSelected && (
+                              <Check className="h-4 w-4 stroke-[3]" />
+                            )}
                           </div>
                         </div>
 
                         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
                           <span
-                            className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold ${prop.isAvailable ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+                            className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold ${prop.isAvailable
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-rose-50 text-rose-700"
                               }`}
                           >
-                            {prop.isAvailable ? `${prop.vacant} Units Available` : "Fully Occupied (No Vacancy)"}
+                            {prop.isAvailable
+                              ? `${prop.vacant} Units Available`
+                              : "Fully Occupied (No Vacancy)"}
                           </span>
 
                           {prop.suggestedRent > 0 && (
@@ -1134,20 +1289,24 @@ export default function TenantsPage() {
                 <Field label="Flat / Unit Number" required error={errors.unit}>
                   {unitsLoading ? (
                     <div className="mt-2 flex h-12 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-500">
-                      <Loader2 className="h-4 w-4 animate-spin" /> Loading units...
+                      <Loader2 className="h-4 w-4 animate-spin" /> Loading
+                      units...
                     </div>
                   ) : hasRealUnits ? (
                     // Backend madhe units astil tar dropdown
                     <select
                       value={formData.unit}
                       onChange={(e) => {
-                        const picked = unitOptions.find((u) => u.unitNumber === e.target.value);
+                        const picked = unitOptions.find(
+                          (u) => u.unitNumber === e.target.value,
+                        );
                         setFormData((prev) => ({
                           ...prev,
                           unit: e.target.value,
                           wing: picked ? picked.wing : "",
                         }));
-                        if (errors.unit) setErrors((prev) => ({ ...prev, unit: "" }));
+                        if (errors.unit)
+                          setErrors((prev) => ({ ...prev, unit: "" }));
                       }}
                       className={inputClass(!!errors.unit)}
                     >
@@ -1170,28 +1329,40 @@ export default function TenantsPage() {
                     />
                   )}
 
-                  {!unitsLoading && hasRealUnits && selectableUnits.length === 0 && (
-                    <p className="mt-1 text-xs font-bold text-amber-600">
-                      No vacant units in this property. Add units from the Properties page first.
-                    </p>
-                  )}
-                  {!unitsLoading && hasRealUnits && selectableUnits.length > 0 && (
-                    <p className="mt-1 text-xs font-medium text-slate-500">
-                      {selectableUnits.length} vacant of {unitOptions.length} units
-                    </p>
-                  )}
+                  {!unitsLoading &&
+                    hasRealUnits &&
+                    selectableUnits.length === 0 && (
+                      <p className="mt-1 text-xs font-bold text-amber-600">
+                        No vacant units in this property. Add units from the
+                        Properties page first.
+                      </p>
+                    )}
+                  {!unitsLoading &&
+                    hasRealUnits &&
+                    selectableUnits.length > 0 && (
+                      <p className="mt-1 text-xs font-medium text-slate-500">
+                        {selectableUnits.length} vacant of {unitOptions.length}{" "}
+                        units
+                      </p>
+                    )}
                   {!unitsLoading && !hasRealUnits && (
                     <p className="mt-1 text-xs font-medium text-slate-500">
-                      No units set up for this property yet. Type the flat number, or add units from the
-                      Properties page.
+                      No units set up for this property yet. Type the flat
+                      number, or add units from the Properties page.
                     </p>
                   )}
                 </Field>
 
-                <Field label={`Wing / Tower / Block ${hasRealUnits ? "(Automatic)" : "(Optional)"}`}>
+                <Field
+                  label={`Wing / Tower / Block ${hasRealUnits ? "(Automatic)" : "(Optional)"}`}
+                >
                   <input
                     type="text"
-                    placeholder={hasRealUnits ? "Filled when you select a unit" : "e.g. Wing A"}
+                    placeholder={
+                      hasRealUnits
+                        ? "Filled when you select a unit"
+                        : "e.g. Wing A"
+                    }
                     value={formData.wing}
                     disabled={hasRealUnits}
                     onChange={(e) => setField("wing", e.target.value)}
@@ -1211,7 +1382,11 @@ export default function TenantsPage() {
               />
 
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                <Field label="Monthly Rent (₹)" required error={errors.monthlyRent}>
+                <Field
+                  label="Monthly Rent (₹)"
+                  required
+                  error={errors.monthlyRent}
+                >
                   <input
                     type="number"
                     placeholder="e.g. 35000"
@@ -1221,12 +1396,17 @@ export default function TenantsPage() {
                   />
                 </Field>
 
-                <Field label="Security Deposit Amount (₹)" error={errors.securityDeposit}>
+                <Field
+                  label="Security Deposit Amount (₹)"
+                  error={errors.securityDeposit}
+                >
                   <input
                     type="number"
                     placeholder="e.g. 100000"
                     value={formData.securityDeposit}
-                    onChange={(e) => setField("securityDeposit", e.target.value)}
+                    onChange={(e) =>
+                      setField("securityDeposit", e.target.value)
+                    }
                     className={inputClass(!!errors.securityDeposit)}
                   />
                 </Field>
@@ -1237,7 +1417,8 @@ export default function TenantsPage() {
                     value={formData.moveInDate}
                     onChange={(e) => {
                       setField("moveInDate", e.target.value);
-                      if (errors.leaseEndDate) setErrors((prev) => ({ ...prev, leaseEndDate: "" }));
+                      if (errors.leaseEndDate)
+                        setErrors((prev) => ({ ...prev, leaseEndDate: "" }));
                     }}
                     className={inputClass(false)}
                   />
@@ -1264,7 +1445,10 @@ export default function TenantsPage() {
               />
 
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-                <Field label="Aadhaar Number (12 digits)" error={errors.aadhaarNumber}>
+                <Field
+                  label="Aadhaar Number (12 digits)"
+                  error={errors.aadhaarNumber}
+                >
                   <input
                     type="text"
                     inputMode="numeric"
@@ -1272,23 +1456,33 @@ export default function TenantsPage() {
                     maxLength={14}
                     placeholder="e.g. 2345 6789 0124"
                     value={formData.aadhaarNumber}
-                    onChange={(e) => setField("aadhaarNumber", formatAadhaar(e.target.value))}
+                    onChange={(e) =>
+                      setField("aadhaarNumber", formatAadhaar(e.target.value))
+                    }
                     className={inputClass(!!errors.aadhaarNumber)}
                   />
                 </Field>
 
-                <Field label="Police Verification" error={errors.policeVerification}>
+                <Field
+                  label="Police Verification"
+                  error={errors.policeVerification}
+                >
                   <select
                     value={
-                      !isProfileComplete && formData.policeVerification === "Verified"
+                      !isProfileComplete &&
+                        formData.policeVerification === "Verified"
                         ? "Pending"
                         : formData.policeVerification
                     }
-                    onChange={(e) => setField("policeVerification", e.target.value)}
+                    onChange={(e) =>
+                      setField("policeVerification", e.target.value)
+                    }
                     className={inputClass(false)}
                   >
                     <option value="Verified" disabled={!isProfileComplete}>
-                      {isProfileComplete ? "Verified" : "Verified (locked - complete all info)"}
+                      {isProfileComplete
+                        ? "Verified"
+                        : "Verified (locked - complete all info)"}
                     </option>
                     <option value="Pending">Pending</option>
                     <option value="In Progress">In Progress</option>
@@ -1296,11 +1490,13 @@ export default function TenantsPage() {
 
                   {isProfileComplete ? (
                     <p className="mt-1 text-xs font-bold text-emerald-600">
-                      All information is complete. You can mark this tenant as Verified.
+                      All information is complete. You can mark this tenant as
+                      Verified.
                     </p>
                   ) : (
                     <p className="mt-1 text-xs font-semibold text-amber-600">
-                      Fill these to unlock &quot;Verified&quot;: {missingFields.join(", ")}.
+                      Fill these to unlock &quot;Verified&quot;:{" "}
+                      {missingFields.join(", ")}.
                     </p>
                   )}
                 </Field>
@@ -1308,7 +1504,12 @@ export default function TenantsPage() {
                 <Field label="Tenancy Status">
                   <select
                     value={formData.status}
-                    onChange={(e) => setField("status", e.target.value as "active" | "inactive")}
+                    onChange={(e) =>
+                      setField(
+                        "status",
+                        e.target.value as "active" | "inactive",
+                      )
+                    }
                     className={inputClass(false)}
                   >
                     <option value="active">Active (Currently Living)</option>
@@ -1356,7 +1557,11 @@ export default function TenantsPage() {
                 disabled={saving}
                 className="h-12 gap-2 bg-emerald-600 px-8 text-base font-extrabold text-white shadow-lg hover:bg-emerald-700"
               >
-                {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
+                {saving ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-5 w-5" />
+                )}
                 {editingId ? "Save Changes" : "Register Tenant Now"}
               </Button>
             )}
@@ -1392,7 +1597,9 @@ export default function TenantsPage() {
           >
             <option value="all">All Tenants ({tenants.length})</option>
             <option value="active">Active ({activeCount})</option>
-            <option value="inactive">Inactive ({tenants.length - activeCount})</option>
+            <option value="inactive">
+              Inactive ({tenants.length - activeCount})
+            </option>
           </select>
         </div>
       </div>
@@ -1416,7 +1623,10 @@ export default function TenantsPage() {
             <tbody className="divide-y divide-slate-100">
               {filteredTenants.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-base font-semibold text-slate-400">
+                  <td
+                    colSpan={7}
+                    className="py-16 text-center text-base font-semibold text-slate-400"
+                  >
                     {tenants.length === 0
                       ? 'No tenants yet. Click "Add New Tenant" to add one.'
                       : "No tenants found matching your search."}
@@ -1431,14 +1641,18 @@ export default function TenantsPage() {
                     className="cursor-pointer transition hover:bg-indigo-50/40"
                   >
                     <td className="py-4 pl-6 pr-4">
-                      <p className="text-base font-extrabold text-slate-900">{t.name}</p>
+                      <p className="text-base font-extrabold text-slate-900">
+                        {t.name}
+                      </p>
                       <div className="mt-1 flex items-center gap-2 text-sm font-medium text-slate-500">
                         <span>{t.phone}</span>
                       </div>
                     </td>
 
                     <td className="px-4 py-4">
-                      <p className="text-base font-bold text-slate-900">{t.propertyName}</p>
+                      <p className="text-base font-bold text-slate-900">
+                        {t.propertyName}
+                      </p>
                       <p className="text-sm font-semibold text-indigo-600">
                         {t.unit} {t.wing ? `(${t.wing})` : ""}
                       </p>
@@ -1447,16 +1661,21 @@ export default function TenantsPage() {
                     <td className="px-4 py-4">
                       <p className="text-base font-extrabold text-slate-900">
                         ₹{(t.monthlyRent || 0).toLocaleString("en-IN")}{" "}
-                        <span className="text-xs font-semibold text-slate-400">/mo</span>
+                        <span className="text-xs font-semibold text-slate-400">
+                          /mo
+                        </span>
                       </p>
                       <p className="text-xs font-medium text-slate-400">
-                        Deposit: ₹{(t.securityDeposit || 0).toLocaleString("en-IN")}
+                        Deposit: ₹
+                        {(t.securityDeposit || 0).toLocaleString("en-IN")}
                       </p>
                     </td>
 
                     <td className="px-4 py-4 text-sm font-medium text-slate-600">
                       <p>{t.moveInDate || "N/A"}</p>
-                      <p className="text-xs text-slate-400">to {t.leaseEndDate || "Ongoing"}</p>
+                      <p className="text-xs text-slate-400">
+                        to {t.leaseEndDate || "Ongoing"}
+                      </p>
                     </td>
 
                     <td className="px-4 py-4">
@@ -1534,7 +1753,8 @@ export default function TenantsPage() {
             </div>
 
             <p className="text-sm text-slate-500">
-              Showing {startIndex + 1} to {Math.min(startIndex + itemsPerPage, filteredTenants.length)} of{" "}
+              Showing {startIndex + 1} to{" "}
+              {Math.min(startIndex + itemsPerPage, filteredTenants.length)} of{" "}
               {filteredTenants.length} tenants
             </p>
 
@@ -1548,7 +1768,11 @@ export default function TenantsPage() {
                         e.preventDefault();
                         setCurrentPage((prev) => Math.max(prev - 1, 1));
                       }}
-                      className={safePage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                      className={
+                        safePage === 1
+                          ? "pointer-events-none opacity-50"
+                          : "cursor-pointer"
+                      }
                     />
                   </PaginationItem>
 
@@ -1572,9 +1796,15 @@ export default function TenantsPage() {
                       href="#"
                       onClick={(e) => {
                         e.preventDefault();
-                        setCurrentPage((prev) => Math.min(prev + 1, totalPages));
+                        setCurrentPage((prev) =>
+                          Math.min(prev + 1, totalPages),
+                        );
                       }}
-                      className={safePage === totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                      className={
+                        safePage === totalPages
+                          ? "pointer-events-none opacity-50"
+                          : "cursor-pointer"
+                      }
                     />
                   </PaginationItem>
                 </PaginationContent>
@@ -1601,7 +1831,9 @@ export default function TenantsPage() {
                     {viewingTenant.name.charAt(0).toUpperCase()}
                   </div>
                   <div>
-                    <DialogTitle className="text-lg font-bold text-slate-900">{viewingTenant.name}</DialogTitle>
+                    <DialogTitle className="text-lg font-bold text-slate-900">
+                      {viewingTenant.name}
+                    </DialogTitle>
                     <DialogDescription className="mt-0.5 text-xs text-slate-500">
                       {viewingTenant.propertyName} · {viewingTenant.unit}
                       {viewingTenant.wing ? ` (${viewingTenant.wing})` : ""}
@@ -1614,12 +1846,18 @@ export default function TenantsPage() {
                 {/* Rent + status */}
                 <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-4">
                   <div>
-                    <p className="text-xs font-medium text-slate-500">Monthly Rent</p>
+                    <p className="text-xs font-medium text-slate-500">
+                      Monthly Rent
+                    </p>
                     <p className="mt-0.5 text-2xl font-bold text-slate-900">
-                      ₹{(viewingTenant.monthlyRent || 0).toLocaleString("en-IN")}
+                      ₹
+                      {(viewingTenant.monthlyRent || 0).toLocaleString("en-IN")}
                     </p>
                     <p className="text-xs text-slate-500">
-                      Deposit: ₹{(viewingTenant.securityDeposit || 0).toLocaleString("en-IN")}
+                      Deposit: ₹
+                      {(viewingTenant.securityDeposit || 0).toLocaleString(
+                        "en-IN",
+                      )}
                     </p>
                   </div>
 
@@ -1644,7 +1882,9 @@ export default function TenantsPage() {
                 {/* Contact + KYC */}
                 <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Phone Number</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Phone Number
+                    </p>
                     <a
                       href={`tel:${viewingTenant.phone}`}
                       className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:underline"
@@ -1654,16 +1894,31 @@ export default function TenantsPage() {
                     </a>
                   </div>
 
-                  <InfoItem label="Email Address" icon={<Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />}>
+                  <InfoItem
+                    label="Email Address"
+                    icon={
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    }
+                  >
                     <span>{viewingTenant.email || "Not provided"}</span>
                   </InfoItem>
 
-                  <InfoItem label="Aadhaar Number" icon={<FileCheck className="h-3.5 w-3.5 text-slate-400" />}>
+                  <InfoItem
+                    label="Aadhaar Number"
+                    icon={<FileCheck className="h-3.5 w-3.5 text-slate-400" />}
+                  >
                     <span>{viewingTenant.aadhaarNumber || "Not provided"}</span>
                   </InfoItem>
 
-                  <InfoItem label="Emergency Contact" icon={<User className="h-3.5 w-3.5 shrink-0 text-slate-400" />}>
-                    <span>{viewingTenant.emergencyContact || "Not provided"}</span>
+                  <InfoItem
+                    label="Emergency Contact"
+                    icon={
+                      <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    }
+                  >
+                    <span>
+                      {viewingTenant.emergencyContact || "Not provided"}
+                    </span>
                   </InfoItem>
 
                   <InfoItem
@@ -1672,7 +1927,8 @@ export default function TenantsPage() {
                     className="sm:col-span-2"
                   >
                     <span>
-                      {viewingTenant.moveInDate || "N/A"} → {viewingTenant.leaseEndDate || "Ongoing"}
+                      {viewingTenant.moveInDate || "N/A"} →{" "}
+                      {viewingTenant.leaseEndDate || "Ongoing"}
                     </span>
                   </InfoItem>
                 </div>
@@ -1684,7 +1940,9 @@ export default function TenantsPage() {
                     <span>Notes</span>
                   </div>
                   <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                    {viewingTenant.notes?.trim() ? viewingTenant.notes : "No additional notes for this tenant."}
+                    {viewingTenant.notes?.trim()
+                      ? viewingTenant.notes
+                      : "No additional notes for this tenant."}
                   </p>
                 </div>
               </div>

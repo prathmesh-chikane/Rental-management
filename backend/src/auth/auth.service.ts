@@ -337,6 +337,7 @@ export class AuthService {
     password: string;
     phone: string;
     propertyName?: string;
+    propertyId?: string;
     unit?: string;
     wing?: string;
     aadhaarNumber?: string;
@@ -359,16 +360,26 @@ export class AuthService {
       isActive: false, // Pending admin approval
     });
 
-    const propName = body.propertyName?.trim() || 'Greenfield Heights';
-    const matchedProp = await this.propertyModel.findOne({ name: propName }).exec();
-    const ownerId = matchedProp?.ownerId || '';
+    const propName = body.propertyName?.trim() || '';
+    const matches = body.propertyId
+      ? [await this.propertyModel.findById(body.propertyId).exec()].filter(Boolean)
+      : await this.propertyModel.find({ name: propName }).limit(2).exec();
+    if (matches.length !== 1 || !matches[0]?.ownerId) {
+      throw new BadRequestException(
+        matches.length > 1
+          ? 'This property name is shared by multiple admins. Select the exact property and try again.'
+          : 'Select a valid property to send your request to its admin.',
+      );
+    }
+    const matchedProp = matches[0];
+    const ownerId = matchedProp.ownerId;
 
     const tenant = await this.tenantModel.create({
       name: body.name.trim(),
       email,
       phone: body.phone.trim(),
       emergencyContact: body.emergencyContact?.trim() || '',
-      propertyName: propName,
+      propertyName: matchedProp.name,
       unit: body.unit?.trim() || 'Flat 101',
       wing: body.wing?.trim() || '',
       aadhaarNumber: body.aadhaarNumber?.trim() || '',

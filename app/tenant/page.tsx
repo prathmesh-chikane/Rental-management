@@ -175,6 +175,45 @@ function cleanPhone(value: string): string {
   return digits;
 }
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// The API may answer in any of these shapes:
+// [..], { data: [..] }, { tenants: [..] }, { data: { tenants: [..] } }
+const toTenantList = (res: unknown): Tenant[] => {
+  const r = res as any;
+  const rows: any[] = Array.isArray(r)
+    ? r
+    : Array.isArray(r?.data)
+      ? r.data
+      : Array.isArray(r?.tenants)
+        ? r.tenants
+        : Array.isArray(r?.data?.tenants)
+          ? r.data.tenants
+          : [];
+
+  return rows.map((row) => ({
+    _id: String(row._id ?? row.id ?? ""),
+    name: row.name ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? "",
+    emergencyContact: row.emergencyContact ?? "",
+    propertyName: row.propertyName ?? row.property?.name ?? "",
+    unit: row.unit ?? "",
+    wing: row.wing ?? "",
+    monthlyRent: Number(row.monthlyRent ?? row.rent ?? 0),
+    securityDeposit: Number(row.securityDeposit ?? 0),
+    moveInDate: row.moveInDate ?? row.leaseStartDate ?? "",
+    leaseEndDate: row.leaseEndDate ?? "",
+    aadhaarNumber: row.aadhaarNumber ?? "",
+    policeVerification: row.policeVerification ?? "Pending",
+    status:
+      String(row.status ?? "active").toLowerCase() === "inactive"
+        ? "inactive"
+        : "active",
+    notes: row.notes ?? "",
+  }));
+};
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
 // -----------------------------------------------------------------------------
 // 3. MAIN COMPONENT
 // -----------------------------------------------------------------------------
@@ -255,25 +294,21 @@ export default function TenantsPage() {
     }
 
     try {
-      const response = await api.get<Tenant[] | { data: Tenant[] }>("/tenants");
-      const list = Array.isArray(response) ? response : (response?.data ?? []);
+      const response = await api.get<unknown>("/tenants");
+      console.log("GET /tenants response:", response);
+      const list = toTenantList(response);
 
-      if (list && list.length > 0) {
+      if (list.length > 0) {
         setTenants(list);
         saveToLocal(list);
       } else if (localData.length > 0) {
         setTenants(localData);
       } else {
         setTenants(INITIAL_BASE_TENANTS);
-        saveToLocal(INITIAL_BASE_TENANTS);
       }
-    } catch {
-      if (localData.length > 0) {
-        setTenants(localData);
-      } else {
-        setTenants(INITIAL_BASE_TENANTS);
-        saveToLocal(INITIAL_BASE_TENANTS);
-      }
+    } catch (error) {
+      console.error("GET /tenants failed:", error);
+      setTenants(localData.length > 0 ? localData : INITIAL_BASE_TENANTS);
     } finally {
       setRefreshing(false);
     }
@@ -819,7 +854,7 @@ export default function TenantsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">
-            Tenants Directory
+            Tenants records
           </h1>
           <p className="mt-1.5 text-base font-semibold text-slate-500">
             {tenants.length} Total Registered Tenants ·{" "}

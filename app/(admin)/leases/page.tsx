@@ -402,7 +402,14 @@ export default function LeasesPage() {
   const [unitsLoading, setUnitsLoading] = useState(false);
   const [unitError, setUnitError] = useState("");
 
-  const propertyNames = propertyRecords.map((p) => p.name);
+  const propertyNames = Array.from(
+    new Map(
+      propertyRecords
+        .map((property) => property.name?.trim())
+        .filter((name): name is string => Boolean(name))
+        .map((name) => [name.toLowerCase(), name]),
+    ).values(),
+  );
 
   // --- React Hook Form ---
   const {
@@ -527,15 +534,39 @@ export default function LeasesPage() {
       : baseSelectableUnits;
 
   const propertySelectOptions =
-    selectedPropertyName && !propertyNames.includes(selectedPropertyName)
-      ? [selectedPropertyName, ...propertyNames]
-      : propertyNames;
+    Array.from(
+      new Map(
+        [
+          ...(selectedPropertyName ? [selectedPropertyName] : []),
+          ...propertyNames,
+        ]
+          .map((name) => name?.trim())
+          .filter((name): name is string => Boolean(name))
+          .map((name) => [name.toLowerCase(), name]),
+      ).values(),
+    );
 
-  const tenants = tenantRecords.map((t) => t.name);
-  const tenantOptions =
-    formMode === "edit" && editingLease && !tenants.includes(editingLease.tenantName)
-      ? [editingLease.tenantName, ...tenants]
-      : tenants;
+  const tenants = Array.from(
+    new Map(
+      tenantRecords
+        .map((tenant) => tenant.name?.trim())
+        .filter((name): name is string => Boolean(name))
+        .map((name) => [name.toLowerCase(), name]),
+    ).values(),
+  );
+  const tenantOptions = Array.from(
+    new Map(
+      [
+        ...(formMode === "edit" && editingLease
+          ? [editingLease.tenantName]
+          : []),
+        ...tenants,
+      ]
+        .map((name) => name?.trim())
+        .filter((name): name is string => Boolean(name))
+        .map((name) => [name.toLowerCase(), name]),
+    ).values(),
+  );
 
   // =========================================================================
   // AUTO-FILL when tenant is selected (only in create mode)

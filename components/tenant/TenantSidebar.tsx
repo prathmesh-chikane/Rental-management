@@ -9,6 +9,7 @@ import {
   CreditCard,
   FileText,
   Home,
+  Wrench,
   LayoutDashboard,
   ScrollText,
   UserRound,
@@ -20,7 +21,12 @@ const NAV_ITEMS = [
   { href: "/tenant-dashboard/payments", label: "Payments", icon: CreditCard },
   { href: "/tenant-dashboard/lease", label: "Lease", icon: ScrollText },
   { href: "/tenant-dashboard/documents", label: "Documents", icon: FileText },
-  { href: "/tenant-dashboard/notification", label: "Notifications", icon: Bell },
+  { href: "/tenant-dashboard/maintenance", label: "Maintenance", icon: Wrench },
+  {
+    href: "/tenant-dashboard/notification",
+    label: "Notifications",
+    icon: Bell,
+  },
   { href: "/tenant-dashboard/profile", label: "Profile", icon: UserRound },
 ];
 
@@ -42,7 +48,10 @@ export default function TenantSidebar() {
         </div>
       </div>
 
-      <nav className="relative flex-1 space-y-1 p-3" aria-label="Tenant navigation">
+      <nav
+        className="relative flex-1 space-y-1 p-3"
+        aria-label="Tenant navigation"
+      >
         <p className="px-3 pb-2 pt-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
           Menu
         </p>

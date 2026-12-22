@@ -1,103 +1,129 @@
-// हा NestJS Controller आहे: API routes (@Get, @Post, @Patch, @Delete) हाताळतो आणि Service ला कॉल करतो.
+// NestJS Controller: Maintenance API routes हाताळतो.
+
 import {
-    Controller,
-    Get,
-    Post,
-    Patch,
-    Delete,
-    Param,
-    Body,
-    BadRequestException,
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
 
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { MaintenanceService } from './maintenance.service.js';
 
 import {
-    createMaintenanceSchema,
-    CreateMaintenanceDto,
+  createMaintenanceSchema,
+  type CreateMaintenanceDto,
 } from './dto/create-maintenance.dto.js';
 
-import {
-    updateStatusSchema,
-} from './dto/update-status.dto.js';
+import { updateStatusSchema } from './dto/update-status.dto.js';
+
+type AuthenticatedRequest = {
+  user?: {
+    sub?: string;
+    role?: string;
+  };
+};
 
 @Controller('maintenance')
 export class MaintenanceController {
+  constructor(private readonly maintenanceService: MaintenanceService) {}
 
-    constructor(
-        private readonly maintenanceService: MaintenanceService,
-    ) { }
-
-    // GET: Get all maintenance tickets
-    // http://localhost:3001/trishul/maintenance
-    @Get()
-    async getAll() {
-        return this.maintenanceService.findAll();
+  // Tenant चे स्वतःचे maintenance tickets
+  @UseGuards(JwtAuthGuard)
+  @Get('mine')
+  async getMine(@Req() req: AuthenticatedRequest) {
+    if (req.user?.role !== 'tenant' || !req.user.sub) {
+      throw new ForbiddenException('Tenant access required');
     }
 
-    // GET: Get single ticket by ID or Ticket Number
-    // http://localhost:3001/trishul/maintenance/:id
-    @Get(':id')
-    async getOne(@Param('id') id: string) {
-        return this.maintenanceService.findOne(id);
+    return this.maintenanceService.findMine(req.user.sub);
+  }
+
+  // Tenant कडून maintenance request तयार करणे
+  @UseGuards(JwtAuthGuard)
+  @Post('mine')
+  async createMine(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    if (req.user?.role !== 'tenant' || !req.user.sub) {
+      throw new ForbiddenException('Tenant access required');
     }
 
-    // POST: Create new maintenance ticket
-    // http://localhost:3001/trishul/maintenance
-    @Post()
-    async create(@Body() body: unknown) {
+    const result = createMaintenanceSchema.safeParse(body);
 
-        const result = createMaintenanceSchema.safeParse(body); //createMaintenanceSchema → आपण DTO file मध्ये बनवलेले validation rules. safeParse(body) → आलेला data त्या rules नुसार तपासतो.
-
-        if (!result.success) {
-            throw new BadRequestException({
-                message: 'Validation failed',
-                errors: result.error.issues,
-            });
-        }
-
-        return this.maintenanceService.create(
-            result.data as CreateMaintenanceDto,
-        );
+    if (!result.success) {
+      throw new BadRequestException({
+        message: 'Validation failed',
+        errors: result.error.issues,
+      });
     }
 
- 
+    return this.maintenanceService.createMine(
+      req.user.sub,
+      result.data as CreateMaintenanceDto,
+    );
+  }
 
-    // PATCH: Update maintenance ticket status
-    // http://localhost:3001/trishul/maintenance/:id/status
-    @Patch(':id/status')
-    async updateStatus(
-        @Param('id') id: string,
-        @Body() body: unknown,
-    ) {
+  // सर्व maintenance tickets
+  @Get()
+  async getAll() {
+    return this.maintenanceService.findAll();
+  }
 
-        const result = updateStatusSchema.safeParse(body);
+  // ID किंवा ticket number ने एक ticket
+  @Get(':id')
+  async getOne(@Param('id') id: string) {
+    return this.maintenanceService.findOne(id);
+  }
 
-        if (!result.success) {
-            throw new BadRequestException({
-                message: 'Validation failed',
-                errors: result.error.issues,
-            });
-        }
+  // Admin/staff कडून maintenance ticket तयार करणे
+  @Post()
+  async create(@Body() body: unknown) {
+    const result = createMaintenanceSchema.safeParse(body);
 
-        return this.maintenanceService.updateStatus(
-            id,
-            result.data.status,
-        );
+    if (!result.success) {
+      throw new BadRequestException({
+        message: 'Validation failed',
+        errors: result.error.issues,
+      });
     }
-    // PATCH /trishul/maintenance/:id/assign
-    @Patch(':id/assign')
-    async assignStaff(
-        @Param('id') id: string,
-        @Body('staffName') staffName: string,
-        @Body('staffPhone') staffPhone?: string,
-    ) {
-        return this.maintenanceService.assignStaff(id, staffName, staffPhone);
+
+    return this.maintenanceService.create(result.data as CreateMaintenanceDto);
+  }
+
+  // Ticket status बदलणे
+  @Patch(':id/status')
+  async updateStatus(@Param('id') id: string, @Body() body: unknown) {
+    const result = updateStatusSchema.safeParse(body);
+
+    if (!result.success) {
+      throw new BadRequestException({
+        message: 'Validation failed',
+        errors: result.error.issues,
+      });
     }
-    // DELETE: Delete maintenance ticket
-    // http://localhost:3001/trishul/maintenance/:id
-    @Delete(':id')
-    async remove(@Param('id') id: string) {
-        return this.maintenanceService.remove(id);
-    }
+
+    return this.maintenanceService.updateStatus(id, result.data.status);
+  }
+
+  // Staff assign करणे
+  @Patch(':id/assign')
+  async assignStaff(
+    @Param('id') id: string,
+    @Body('staffName') staffName: string,
+    @Body('staffPhone') staffPhone?: string,
+  ) {
+    return this.maintenanceService.assignStaff(id, staffName, staffPhone);
+  }
+
+  // Ticket delete करणे
+  @Delete(':id')
+  async remove(@Param('id') id: string) {
+    return this.maintenanceService.remove(id);
+  }
 }

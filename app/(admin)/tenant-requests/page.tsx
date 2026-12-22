@@ -1,10 +1,12 @@
 "use client";
-// हे Next.js App Router पेज आहे: संबंधित URL वर UI दाखवते आणि API मधून डेटा आणते.
+// Tenant registration requests: review self-registered tenants, accept or reject.
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   Check,
+  CheckCircle2,
   Clock,
   Loader2,
   Mail,
@@ -29,19 +31,77 @@ type TenantRequest = {
   createdAt?: string;
 };
 
+// The API may answer in any of these shapes:
+// [..], { data: [..] }, { requests: [..] }, { tenants: [..] },
+// { data: { requests: [..] } }, { data: { tenants: [..] } }
+function pickRows(res: unknown): unknown[] {
+  if (Array.isArray(res)) return res;
+  if (res && typeof res === "object") {
+    const obj = res as Record<string, unknown>;
+    if (Array.isArray(obj.data)) return obj.data;
+    if (Array.isArray(obj.requests)) return obj.requests;
+    if (Array.isArray(obj.tenants)) return obj.tenants;
+    if (obj.data && typeof obj.data === "object") {
+      const inner = obj.data as Record<string, unknown>;
+      if (Array.isArray(inner.requests)) return inner.requests;
+      if (Array.isArray(inner.tenants)) return inner.tenants;
+    }
+  }
+  return [];
+}
+
+const str = (value: unknown) =>
+  value === null || value === undefined ? "" : String(value);
+
+function toRequestList(res: unknown): TenantRequest[] {
+  return (
+    pickRows(res)
+      .map((row) => {
+        const r = (row ?? {}) as Record<string, unknown>;
+        const status = str(r.approvalStatus).toLowerCase();
+        const approvalStatus: TenantRequest["approvalStatus"] =
+          status === "approved"
+            ? "approved"
+            : status === "rejected"
+              ? "rejected"
+              : "pending";
+
+        return {
+          _id: str(r._id ?? r.id),
+          name: str(r.name),
+          email: str(r.email),
+          phone: str(r.phone),
+          propertyName: str(r.propertyName),
+          unit: str(r.unit),
+          aadhaarNumber: r.aadhaarNumber ? str(r.aadhaarNumber) : undefined,
+          approvalStatus,
+          rejectionReason: r.rejectionReason
+            ? str(r.rejectionReason)
+            : undefined,
+          createdAt: r.createdAt ? str(r.createdAt) : undefined,
+        };
+      })
+      // This page only lists requests that still need attention.
+      .filter((req) => req.approvalStatus !== "approved")
+  );
+}
+
 export default function TenantRequestsPage() {
   const [requests, setRequests] = useState<TenantRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const data = await api.get<TenantRequest[]>("/tenants/requests");
-      setRequests(Array.isArray(data) ? data : []);
+      const data = await api.get<unknown>("/tenants/requests");
+      console.log("GET /tenants/requests response:", data);
+      setRequests(toRequestList(data));
     } catch (err: unknown) {
+      console.error("GET /tenants/requests failed:", err);
       setError(err instanceof Error ? err.message : "Failed to load requests");
     } finally {
       setLoading(false);
@@ -52,10 +112,13 @@ export default function TenantRequestsPage() {
     void Promise.resolve().then(() => loadRequests());
   }, [loadRequests]);
 
-  const handleApprove = async (id: string) => {
+  const handleApprove = async (id: string, name: string) => {
     setProcessingId(id);
+    setError("");
+    setNotice("");
     try {
       await api.patch(`/tenants/${id}/approve`, {});
+      setNotice(`${name || "Tenant"} approved.`);
       await loadRequests();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to approve tenant");
@@ -67,6 +130,8 @@ export default function TenantRequestsPage() {
   const handleReject = async (id: string) => {
     const reason = prompt("Optional rejection reason:") ?? "";
     setProcessingId(id);
+    setError("");
+    setNotice("");
     try {
       await api.patch(`/tenants/${id}/reject`, { reason });
       await loadRequests();
@@ -81,7 +146,7 @@ export default function TenantRequestsPage() {
     <div className="space-y-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
             <UserCheck className="h-6 w-6 text-violet-600" />
             Tenant Registration Requests
           </h1>
@@ -90,7 +155,9 @@ export default function TenantRequestsPage() {
           </p>
         </div>
         <Button variant="outline" onClick={loadRequests} disabled={loading}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw
+            className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`}
+          />
           Refresh
         </Button>
       </div>
@@ -99,6 +166,20 @@ export default function TenantRequestsPage() {
         <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {notice && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{notice}</span>
+          <span className="text-emerald-700">
+            Next, set their rent and lease dates from{" "}
+            <Link href="/tenants" className="font-semibold underline">
+              Tenants
+            </Link>{" "}
+            (Edit, Step 3) so they show on the tenant dashboard.
+          </span>
         </div>
       )}
 
@@ -152,17 +233,24 @@ export default function TenantRequestsPage() {
                   )}
                 </div>
 
-                {req.approvalStatus === "pending" && (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      disabled={processingId === req._id}
-                      onClick={() => handleApprove(req._id)}
-                      className="bg-emerald-600 text-white hover:bg-emerald-700"
-                    >
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    disabled={processingId === req._id}
+                    onClick={() => handleApprove(req._id, req.name)}
+                    className="bg-emerald-600 text-white hover:bg-emerald-700"
+                  >
+                    {processingId === req._id ? (
+                      <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                    ) : (
                       <Check className="mr-1 h-4 w-4" />
-                      Accept
-                    </Button>
+                    )}
+                    {req.approvalStatus === "rejected"
+                      ? "Accept again"
+                      : "Accept"}
+                  </Button>
+
+                  {req.approvalStatus === "pending" && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -173,8 +261,8 @@ export default function TenantRequestsPage() {
                       <X className="mr-1 h-4 w-4" />
                       Reject
                     </Button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             ))}
           </div>

@@ -9,9 +9,11 @@ import {
   Organization,
   OrganizationSchema,
 } from '../organizations/schemas/organization.schema.js';
+import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
   imports: [
+    AuthModule,
     // MongoDB मध्ये User Schema register करणे
     MongooseModule.forFeature([
       {

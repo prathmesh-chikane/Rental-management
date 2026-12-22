@@ -5,11 +5,14 @@ import {
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
 } from '../dto/create-payment.schema.js';
+import { Types } from 'mongoose';
 
 export type RentPaymentDocument = HydratedDocument<RentPayment>;
 
 @Schema({ timestamps: true })
 export class RentPayment {
+  @Prop({ type: Types.ObjectId, ref: 'Tenant', index: true })
+  tenantId?: Types.ObjectId;
   // १. पावती क्रमांक (उदा. REC-2026-001) - Backend आपोआप तयार करेल
   @Prop({ required: true, unique: true, trim: true })
   receiptNo: string;
@@ -48,6 +51,9 @@ export class RentPayment {
   // ९. ऑनलाइन पेमेंट स्क्रीनशॉट (ऐच्छिक)
   @Prop({ default: '' })
   receiptImage?: string;
+
+  @Prop({ default: false })
+  submittedByTenant?: boolean;
 }
 
 export const RentPaymentSchema = SchemaFactory.createForClass(RentPayment);

@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 // हे Next.js App Router पेज आहे: संबंधित URL वर UI दाखवते आणि API मधून डेटा आणते.
 
@@ -69,6 +70,7 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { api } from "@/lib/api-client";
+import { resolveImageUrl } from "@/lib/image-url";
 
 // =============================================================================
 // 1. CONSTANTS
@@ -112,6 +114,7 @@ type StatusTab = (typeof STATUS_TABS)[number];
 type Payment = {
   _id?: string;
   id?: string;
+  tenantId?: string;
   receiptNo: string;
   tenantName: string;
   propertyName: string;
@@ -122,6 +125,8 @@ type Payment = {
   date: string; // "YYYY-MM-DD" (Pending asel tar ha due date aahe)
   status: PaymentStatus; // database madhli kharee status
   createdAt?: string;
+  receiptImage?: string;
+  submittedByTenant?: boolean;
 };
 
 // Payment + screen var dakhvaychi status.
@@ -137,6 +142,15 @@ type TenantOption = {
   unit?: string;
   monthlyRent?: number;
   status?: string;
+  moveInDate?: string;
+};
+
+type LeaseOption = {
+  _id?: string;
+  tenantId?: string;
+  tenantName?: string;
+  rentDueDay?: number;
+  startDate?: string;
 };
 
 // API kadhi array deto, kadhi { data: [...] } deto — donhi chalte
@@ -182,8 +196,10 @@ function toList<T>(response: ListResponse<T>): T[] {
 // Pending + date aajchya aadhichi  =>  Overdue
 // Baki sarva status jashi aahe tashi rahtat.
 // ("YYYY-MM-DD" strings direct compare karta yetat, mhanun simple aahe)
-function getDisplayStatus(payment: Payment, today: string): PaymentStatus {
+function getDisplayStatus(payment: Payment, today: string, leaseStartDate?: string): PaymentStatus {
   const dueDate = (payment.date ?? "").slice(0, 10);
+  const leaseStart = (leaseStartDate ?? "").slice(0, 10);
+  if (leaseStart && dueDate && dueDate < leaseStart && payment.status !== "Paid") return "Pending";
   if (payment.status === "Pending" && today && dueDate && dueDate < today) {
     return "Overdue";
   }
@@ -303,14 +319,13 @@ function getEmptyForm(): PaymentFormValues {
 
 // Status badge (Paid / Pending / Overdue) — table aani dialog donhi madhe vaparla
 function StatusBadge({ status }: { status: PaymentStatus }) {
+  const style = STATUS_STYLE[status] ?? STATUS_STYLE.Pending;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLE[status].badge}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${style.badge}`}
     >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${STATUS_STYLE[status].dot}`}
-      />
-      {status}
+      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+      {status || "Pending"}
     </span>
   );
 }
@@ -416,6 +431,7 @@ export default function RentPaymentsPage() {
   // Data
   const [rawPayments, setRawPayments] = useState<Payment[]>([]); // API madhun jashi aali tashi
   const [tenantRecords, setTenantRecords] = useState<TenantOption[]>([]);
+  const [leaseRecords, setLeaseRecords] = useState<LeaseOption[]>([]);
 
   // Set after the initial data request to avoid reading the current time during prerender.
   const [today, setToday] = useState("");
@@ -459,12 +475,13 @@ export default function RentPaymentsPage() {
     return Promise.allSettled([
       api.get<ListResponse<Payment>>("/rent-payments"),
       api.get<ListResponse<TenantOption>>("/tenants"),
+      api.get<ListResponse<LeaseOption>>("/leases"),
     ]);
   }, []);
 
   const applyData = useCallback(
     (results: Awaited<ReturnType<typeof fetchData>>) => {
-      const [paymentsRes, tenantsRes] = results;
+      const [paymentsRes, tenantsRes, leasesRes] = results;
       setToday(getTodayString());
       setPageError("");
 
@@ -479,6 +496,11 @@ export default function RentPaymentsPage() {
       if (tenantsRes.status === "fulfilled") {
         setTenantRecords(
           toList(tenantsRes.value).filter((t) => Boolean(t?.name)),
+        );
+      }
+      if (leasesRes.status === "fulfilled") {
+        setLeaseRecords(
+          toList(leasesRes.value).filter((lease) => Boolean(lease?.tenantName)),
         );
       }
 
@@ -518,9 +540,19 @@ export default function RentPaymentsPage() {
     () =>
       rawPayments.map((p) => ({
         ...p,
-        displayStatus: getDisplayStatus(p, today),
+        displayStatus: getDisplayStatus(
+          p,
+          today,
+          leaseRecords.find((lease) =>
+            (lease.tenantId && p.tenantId && lease.tenantId === p.tenantId) ||
+            (lease.tenantName && lease.tenantName.trim().toLowerCase() === p.tenantName.trim().toLowerCase()),
+          )?.startDate ?? tenantRecords.find((tenant) =>
+            (tenant._id && p.tenantId && tenant._id === p.tenantId) ||
+            tenant.name.trim().toLowerCase() === p.tenantName.trim().toLowerCase(),
+          )?.moveInDate,
+        ),
       })),
-    [rawPayments, today],
+    [rawPayments, today, leaseRecords, tenantRecords],
   );
 
   // Receipt dialog sathi payment — list madhun shodhto, mhanun "Mark Paid" nantar aapoaap update hoto
@@ -576,8 +608,14 @@ export default function RentPaymentsPage() {
   // Form submit: Create kinva Update
   const onSubmit = async (data: PaymentFormValues) => {
     setFormError("");
+    const matchedTenant = tenantRecords.find(
+      (tenant) =>
+        tenant.name.trim().toLowerCase() ===
+        data.tenantName.trim().toLowerCase(),
+    );
 
     const payload = {
+      tenantId: matchedTenant?._id,
       tenantName: data.tenantName.trim(),
       propertyName: data.propertyName.trim(),
       unit: data.unit.trim(),
@@ -670,16 +708,23 @@ export default function RentPaymentsPage() {
 
     const activeTenants = tenantRecords.filter(
       (t) => t.status !== "inactive" && (Number(t.monthlyRent) || 0) > 0,
-    );
+    ).filter((t) => {
+      const lease = leaseRecords.find((item) =>
+        (item.tenantId && t._id && item.tenantId === t._id) ||
+        (item.tenantName?.trim().toLowerCase() === t.name.trim().toLowerCase()),
+      );
+      const tenantStart = lease?.startDate ?? t.moveInDate;
+      if (!tenantStart) return true;
+      const dueDay = Math.min(31, Math.max(1, Number(lease?.rentDueDay) || 5));
+      const startDate = tenantStart.slice(0, 10);
+      return `${targetMonth}-${String(dueDay).padStart(2, "0")}` >= startDate;
+    });
     if (activeTenants.length === 0) {
       setPageError("No active tenants with monthly rent found.");
       return;
     }
 
-    const dueDate = `${targetMonth}-05`;
     const currentDay = today || getTodayString();
-    const initialStatus: PaymentStatus =
-      currentDay > `${targetMonth}-10` ? "Overdue" : "Pending";
 
     const pendingToCreate = activeTenants.filter(
       (t) =>
@@ -697,7 +742,7 @@ export default function RentPaymentsPage() {
 
     if (
       !confirm(
-        `Generate ${pendingToCreate.length} ${initialStatus} rent record(s) for ${targetMonth} (Due: ${dueDate})?`,
+        `Generate ${pendingToCreate.length} rent record(s) for ${targetMonth} using each tenant's lease due day?`,
       )
     ) {
       return;
@@ -706,8 +751,26 @@ export default function RentPaymentsPage() {
     try {
       setGeneratingRent(true);
       await Promise.all(
-        pendingToCreate.map((t) =>
-          api.post("/rent-payments", {
+        pendingToCreate.map((t) => {
+          const lease = leaseRecords.find((item) => {
+            if (item.tenantId && t._id) {
+              return item.tenantId.toString() === t._id.toString();
+            }
+            return (
+              item.tenantName?.trim().toLowerCase() ===
+              t.name.trim().toLowerCase()
+            );
+          });
+          const dueDay = Math.min(
+            31,
+            Math.max(1, Number(lease?.rentDueDay) || 5),
+          );
+          const dueDate = `${targetMonth}-${String(dueDay).padStart(2, "0")}`;
+          const initialStatus: PaymentStatus =
+            currentDay > dueDate ? "Overdue" : "Pending";
+
+          return api.post("/rent-payments", {
+            tenantId: t._id,
             tenantName: t.name.trim(),
             propertyName: (t.propertyName || "General").trim(),
             unit: (t.unit || "N/A").trim(),
@@ -716,8 +779,8 @@ export default function RentPaymentsPage() {
             reference: "",
             date: dueDate,
             status: initialStatus,
-          }),
-        ),
+          });
+        }),
       );
       setSelectedMonth(targetMonth);
       setCurrentPage(1);
@@ -744,13 +807,19 @@ export default function RentPaymentsPage() {
 
   const sumByStatus = (status: PaymentStatus) =>
     monthPayments
-      .filter((p) => p.displayStatus === status)
+      .filter(
+        (p) =>
+          (p.displayStatus || "Pending").toLowerCase() === status.toLowerCase(),
+      )
       .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
   const countByStatus = (tab: StatusTab) =>
     tab === "All"
       ? monthPayments.length
-      : monthPayments.filter((p) => p.displayStatus === tab).length;
+      : monthPayments.filter(
+          (p) =>
+            (p.displayStatus || "Pending").toLowerCase() === tab.toLowerCase(),
+        ).length;
 
   const totalCollected = sumByStatus("Paid");
   const totalPending = sumByStatus("Pending");
@@ -759,17 +828,32 @@ export default function RentPaymentsPage() {
   // ---------------------------------------------------------------------------
   // SEARCH + FILTER + PAGINATION
   // ---------------------------------------------------------------------------
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
 
     return monthPayments.filter((item) => {
+      // Normalize status before comparing
+      const paymentStatus = String(
+        item.displayStatus || item.status || "Pending",
+      )
+        .trim()
+        .toLowerCase();
+
+      const selectedStatus = statusTab.toLowerCase();
+
       const matchesStatus =
-        statusTab === "All" || item.displayStatus === statusTab;
+        statusTab === "All" || paymentStatus === selectedStatus;
+
       const matchesSearch =
         !q ||
         [item.tenantName, item.propertyName, item.receiptNo, item.unit].some(
-          (v) => (v ?? "").toLowerCase().includes(q),
+          (value) =>
+            String(value ?? "")
+              .toLowerCase()
+              .includes(q),
         );
+
       return matchesStatus && matchesSearch;
     });
   }, [monthPayments, search, statusTab]);
@@ -1318,13 +1402,13 @@ export default function RentPaymentsPage() {
                   )}
                 </div>
 
-                {(viewingPayment as unknown as { receiptImage?: string }).receiptImage && (
+                {viewingPayment.receiptImage && (
                   <div className="space-y-1.5">
                     <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
                       Payment Screenshot
                     </p>
                     <img
-                      src={(viewingPayment as unknown as { receiptImage?: string }).receiptImage}
+                      src={resolveImageUrl(viewingPayment.receiptImage)}
                       alt="Payment Receipt Screenshot"
                       className="max-h-64 w-full rounded-xl border border-slate-200 object-contain bg-slate-50"
                     />

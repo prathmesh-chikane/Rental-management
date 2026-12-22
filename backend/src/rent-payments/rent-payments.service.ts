@@ -10,6 +10,7 @@ import {
   CreatePaymentDto,
   UpdatePaymentDto,
 } from './dto/create-payment.schema.js';
+import { Tenant, TenantDocument } from '../tenants/schemas/tenant.schema.js';
 
 // =============================================================================
 // RentPaymentsService (भाडे वसुली व पेमेंट्स लॉजिक)
@@ -20,6 +21,8 @@ export class RentPaymentsService {
   constructor(
     @InjectModel(RentPayment.name)
     private readonly paymentModel: Model<RentPaymentDocument>,
+    @InjectModel(Tenant.name)
+    private readonly tenantModel: Model<TenantDocument>,
   ) {}
 
   // स्थानिक तारीख "YYYY-MM-DD" स्वरूपात
@@ -48,15 +51,63 @@ export class RentPaymentsService {
   }
 
   // १. सर्व पेमेंट्स आणणे (नवीन सर्वात आधी)
-  async findAll(): Promise<RentPaymentDocument[]> {
-    return this.paymentModel.find().sort({ createdAt: -1 }).exec();
+  async findAll(
+    userId?: string,
+    email?: string,
+    ownerId?: string,
+  ): Promise<RentPaymentDocument[]> {
+    let filter: Record<string, unknown> = {};
+
+    if (userId || email) {
+      const tenant = await this.tenantModel.findOne({
+        $or: [
+          ...(userId ? [{ userId }] : []),
+          ...(email ? [{ email: email.toLowerCase().trim() }] : []),
+        ],
+      }).exec();
+
+      if (tenant) {
+        const escapedTenantName = tenant.name
+          .trim()
+          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        filter = {
+          $or: [
+            { tenantId: tenant._id },
+            { tenantName: { $regex: `^${escapedTenantName}$`, $options: 'i' } },
+            {
+              propertyName: tenant.propertyName,
+              unit: tenant.unit,
+            },
+          ],
+        };
+      } else {
+        return [];
+      }
+    } else if (ownerId) {
+      const tenants = await this.tenantModel.find({ ownerId }).select('_id name propertyName unit').lean().exec();
+      filter = { $or: [
+        { tenantId: { $in: tenants.map((t) => t._id) } },
+        ...tenants.map((t) => ({ tenantName: t.name, propertyName: t.propertyName, unit: t.unit })),
+      ] };
+    }
+
+    return this.paymentModel.find(filter).sort({ createdAt: -1 }).exec();
   }
 
   // २. एका पेमेंटची माहिती ID किंवा Receipt Number वरून शोधणे
-  async findOne(id: string): Promise<RentPaymentDocument> {
-    const filter = Types.ObjectId.isValid(id)
-      ? { _id: id }
-      : { receiptNo: id };
+  private async scopedFilter(id: string, ownerId?: string) {
+    const idFilter = Types.ObjectId.isValid(id) ? { _id: id } : { receiptNo: id };
+    if (!ownerId) return idFilter;
+    const tenants = await this.tenantModel.find({ ownerId }).select('_id name propertyName unit').lean().exec();
+    const ownerFilter = { $or: [
+      { tenantId: { $in: tenants.map((t) => t._id) } },
+      ...tenants.map((t) => ({ tenantName: t.name, propertyName: t.propertyName, unit: t.unit })),
+    ] };
+    return { $and: [idFilter, ownerFilter] };
+  }
+
+  async findOne(id: string, ownerId?: string): Promise<RentPaymentDocument> {
+    const filter = await this.scopedFilter(id, ownerId);
 
     const payment = await this.paymentModel.findOne(filter).exec();
     if (!payment) {
@@ -66,7 +117,14 @@ export class RentPaymentsService {
   }
 
   // ३. नवीन पेमेंट सेव्ह करणे
-  async create(dto: CreatePaymentDto): Promise<RentPaymentDocument> {
+  async create(dto: CreatePaymentDto, ownerId?: string): Promise<RentPaymentDocument> {
+    if (ownerId) {
+      const tenant = dto.tenantId
+        ? await this.tenantModel.findOne({ _id: dto.tenantId, ownerId }).exec()
+        : await this.tenantModel.findOne({ ownerId, name: dto.tenantName, propertyName: dto.propertyName, unit: dto.unit }).exec();
+      if (!tenant) throw new NotFoundException('Tenant not found');
+      dto = { ...dto, tenantId: String(tenant._id), tenantName: tenant.name, propertyName: tenant.propertyName, unit: tenant.unit };
+    }
     const receiptNo = await this.generateReceiptNo();
 
     const created = new this.paymentModel({
@@ -82,13 +140,19 @@ export class RentPaymentsService {
   async update(
     id: string,
     dto: UpdatePaymentDto,
+    ownerId?: string,
   ): Promise<RentPaymentDocument> {
-    const filter = Types.ObjectId.isValid(id)
-      ? { _id: id }
-      : { receiptNo: id };
+    const filter = await this.scopedFilter(id, ownerId);
+
+    const updateData = {
+      ...dto,
+      ...(dto.receiptImage || dto.paymentMethod || dto.reference
+        ? { submittedByTenant: true, status: 'Pending' as const }
+        : {}),
+    };
 
     const updated = await this.paymentModel
-      .findOneAndUpdate(filter, dto, {
+      .findOneAndUpdate(filter, updateData, {
         returnDocument: 'after',
         runValidators: true,
       })
@@ -100,11 +164,44 @@ export class RentPaymentsService {
     return updated;
   }
 
+  // ५. Tenant कडून पेमेंट माहिती अपडेट करणे
+  async submitByTenant(
+    id: string,
+    dto: UpdatePaymentDto,
+    userId?: string,
+    email?: string,
+  ): Promise<RentPaymentDocument> {
+    const filter: Record<string, unknown> = Types.ObjectId.isValid(id) ? { _id: id } : { receiptNo: id };
+    if (userId || email) {
+      const tenant = await this.tenantModel.findOne({ $or: [...(userId ? [{ userId }] : []), ...(email ? [{ email: email.toLowerCase().trim() }] : [])] }).exec();
+      if (!tenant) throw new NotFoundException('Payment not found');
+      filter.$or = [{ tenantId: tenant._id }, { tenantName: tenant.name, propertyName: tenant.propertyName, unit: tenant.unit }];
+    }
+
+    const updated = await this.paymentModel
+      .findOneAndUpdate(
+        filter,
+        {
+          ...dto,
+          submittedByTenant: true,
+          status: 'Pending',
+        },
+        {
+          returnDocument: 'after',
+          runValidators: true,
+        },
+      )
+      .exec();
+
+    if (!updated) {
+      throw new NotFoundException(`Rent payment with ID ${id} not found`);
+    }
+    return updated;
+  }
+
   // ५. Pending / Overdue पेमेंट एका क्लिकवर "Paid" करणे
-  async markAsPaid(id: string): Promise<RentPaymentDocument> {
-    const filter = Types.ObjectId.isValid(id)
-      ? { _id: id }
-      : { receiptNo: id };
+  async markAsPaid(id: string, ownerId?: string): Promise<RentPaymentDocument> {
+    const filter = await this.scopedFilter(id, ownerId);
 
     const updated = await this.paymentModel
       .findOneAndUpdate(
@@ -127,10 +224,8 @@ export class RentPaymentsService {
   }
 
   // ६. पेमेंट डिलीट करणे
-  async remove(id: string): Promise<{ success: boolean; message: string; id: string }> {
-    const filter = Types.ObjectId.isValid(id)
-      ? { _id: id }
-      : { receiptNo: id };
+  async remove(id: string, ownerId?: string): Promise<{ success: boolean; message: string; id: string }> {
+    const filter = await this.scopedFilter(id, ownerId);
 
     const deleted = await this.paymentModel.findOneAndDelete(filter).exec();
     if (!deleted) {

@@ -7,11 +7,15 @@ import {
   RentPayment,
   RentPaymentSchema,
 } from './schemas/rent-payment.schema.js';
+import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema.js';
+import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
   imports: [
+    AuthModule,
     MongooseModule.forFeature([
       { name: RentPayment.name, schema: RentPaymentSchema },
+      { name: Tenant.name, schema: TenantSchema },
     ]),
   ],
   providers: [RentPaymentsService],

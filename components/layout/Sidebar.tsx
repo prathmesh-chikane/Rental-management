@@ -7,7 +7,6 @@ import Image from "next/image";
 import {
   House,
   Building2,
-  Shield,
   UserCheck,
   UsersRound,
   FileText,
@@ -50,7 +49,6 @@ const menuGroups = [
       { name: "Properties & Units", href: "/properties", icon: Building2 },
       { name: "Tenants", href: "/tenants", icon: UsersRound },
       { name: "Tenant Requests", href: "/tenant-requests", icon: UserCheck },
-      { name: "Admins", href: "/admins", icon: Shield },
       { name: "Leases", href: "/leases", icon: FileText },
       { name: "Maintenance", href: "/maintenance", icon: Wrench },
       { name: "Documents", href: "/documents", icon: FolderOpen },

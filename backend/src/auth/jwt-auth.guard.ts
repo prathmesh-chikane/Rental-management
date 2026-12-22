@@ -11,6 +11,7 @@ import { isValidObjectId } from 'mongoose';
 
 type JwtPayload = {
   sub?: unknown;
+  email?: unknown;
   role?: unknown;
   organizationId?: unknown;
 };
@@ -19,6 +20,7 @@ type AuthenticatedRequest = {
   headers: { authorization?: string };
   user?: {
     sub?: string;
+    email?: string;
     role?: string;
     organizationId: string | null;
   };
@@ -54,6 +56,7 @@ export class JwtAuthGuard implements CanActivate {
 
     request.user = {
       sub: typeof payload.sub === 'string' ? payload.sub : undefined,
+      email: typeof payload.email === 'string' ? payload.email : undefined,
       role,
       organizationId: orgId,
     };

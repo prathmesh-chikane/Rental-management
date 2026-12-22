@@ -1,5 +1,6 @@
 // हा NestJS Controller आहे: API routes (@Get, @Post, @Patch, @Delete) हाताळतो आणि Service ला कॉल करतो.
-import { Controller, Get, Post, Patch, Delete, Body, Param } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Req, ForbiddenException, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 
 import { UsersService } from './users.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
@@ -17,12 +18,17 @@ export class UsersController {
     }
 
     // Superadmin: List all admins
+    @UseGuards(JwtAuthGuard)
     @Get('admins')
-    async findAllAdmins() {
+    async findAllAdmins(@Req() req?: { user?: { role?: string } }) {
+        if (req?.user?.role !== 'superadmin') {
+            throw new ForbiddenException('access only superadmin to add admin');
+        }
         return await this.usersService.findAllAdmins();
     }
 
     // Superadmin: Add a new admin
+    @UseGuards(JwtAuthGuard)
     @Post('admins')
     async createAdmin(@Body() body: { name: string; email: string; password: string }) {
         return await this.usersService.createAdmin(body);

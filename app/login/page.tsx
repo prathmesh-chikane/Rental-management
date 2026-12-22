@@ -74,34 +74,43 @@ export default function LoginPage() {
 
             const token = res.access_token || res.accessToken;
 
-            if (!token) throw new Error("Token not received");
+            if (!token) {
+                throw new Error("Token not received");
+            }
 
             // Save access token
             localStorage.setItem("access_token", token);
 
-            // Save user details in localStorage and Zustand
-            if (res.user) {
-                localStorage.setItem("user", JSON.stringify(res.user));
+            const user = res.user;
 
-                // Update global Zustand state
-                setUser(res.user);
+            if (!user) {
+                throw new Error("User details not received");
             }
 
-            if (res.user?.role === "tenant") {
-                router.replace("/tenant-dashboard");
+            // Save user details
+            localStorage.setItem("user", JSON.stringify(user));
+            setUser(user);
+
+            // Role-based dashboard redirect
+            if (user.role === "superadmin") {
+                router.push("/superadmin/dashboard");
+            } else if (user.role === "tenant") {
+                router.push("/tenant-dashboard");
             } else {
-                router.replace("/dashboard");
+                router.push("/dashboard");
             }
 
         } catch (err: unknown) {
             setError(
-                err instanceof Error ? err.message : "Invalid email or password",
+                err instanceof Error
+                    ? err.message
+                    : "Invalid email or password"
             );
         } finally {
             setLoading(false);
         }
     };
-
+    
     return (
         <div
             className="relative grid min-h-screen overflow-hidden bg-cover bg-center lg:grid-cols-2"

@@ -4,6 +4,7 @@ import { Property, type PropertyDocument } from '../properties/schemas/property.
 import { User, type UserDocument } from '../users/schemas/user.schema.js';
 import { Lease, type LeaseDocument } from '../leases/schemas/lease.schema.js';
 import { Invoice, type InvoiceDocument } from '../invoices/schemas/invoice.schema.js';
+
 import {
   RentPayment,
   type RentPaymentDocument,

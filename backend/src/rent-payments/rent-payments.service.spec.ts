@@ -2,6 +2,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { RentPayment } from './schemas/rent-payment.schema.js';
+import { Tenant } from '../tenants/schemas/tenant.schema.js';
 import { RentPaymentsService } from './rent-payments.service.js';
 
 describe('RentPaymentsService', () => {
@@ -12,6 +13,7 @@ describe('RentPaymentsService', () => {
       providers: [
         RentPaymentsService,
         { provide: getModelToken(RentPayment.name), useValue: {} },
+        { provide: getModelToken(Tenant.name), useValue: {} },
       ],
     }).compile();
 

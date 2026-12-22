@@ -56,6 +56,8 @@ export async function apiRequest<T = unknown>(
   const options: RequestInit = {
     method,
     headers,
+    // Authenticated rental data must always be fetched fresh, including on mobile browsers.
+    cache: "no-store",
     // Using JWT from localStorage, so cookies are not needed.
     // Change to "include" only if your backend sets cookies.
     credentials: "omit",

@@ -26,27 +26,38 @@ export class TenantsController {
   // 1. GET ALL TENANTS: GET /trishul/tenants
   @UseGuards(JwtAuthGuard)
   @Get()
-  async findAll(@Req() req: { user?: { sub?: string; role?: string } }) {
+  async findAll(
+    @Req()
+    req: { user?: { sub?: string; email?: string; role?: string } },
+  ) {
     const ownerId = req.user?.role === 'admin' ? req.user.sub : undefined;
-    return this.tenantsService.findAll(ownerId);
+    const userId = req.user?.role === 'tenant' ? req.user.sub : undefined;
+    const email = req.user?.role === 'tenant' ? req.user.email : undefined;
+    return this.tenantsService.findAll(ownerId, userId, email);
   }
 
   // 2b. GET PENDING/REJECTED TENANT REQUESTS: GET /trishul/tenants/requests
+  @UseGuards(JwtAuthGuard)
   @Get('requests')
-  async findRequests() {
-    return this.tenantsService.findRequests();
+  async findRequests(@Req() req: { user?: { sub?: string; role?: string } }) {
+    if (req.user?.role !== 'admin' || !req.user.sub) throw new ForbiddenException('Admin access required');
+    return this.tenantsService.findRequests(req.user.sub);
   }
 
   // 2c. APPROVE TENANT REQUEST: PATCH /trishul/tenants/:id/approve
+  @UseGuards(JwtAuthGuard)
   @Patch(':id/approve')
-  async approve(@Param('id') id: string) {
-    return this.tenantsService.approve(id);
+  async approve(@Param('id') id: string, @Req() req: { user?: { sub?: string; role?: string } }) {
+    if (req.user?.role !== 'admin' || !req.user.sub) throw new ForbiddenException('Admin access required');
+    return this.tenantsService.approve(id, req.user.sub);
   }
 
   // 2d. REJECT TENANT REQUEST: PATCH /trishul/tenants/:id/reject
+  @UseGuards(JwtAuthGuard)
   @Patch(':id/reject')
-  async reject(@Param('id') id: string, @Body() body: { reason?: string }) {
-    return this.tenantsService.reject(id, body?.reason);
+  async reject(@Param('id') id: string, @Body() body: { reason?: string }, @Req() req: { user?: { sub?: string; role?: string } }) {
+    if (req.user?.role !== 'admin' || !req.user.sub) throw new ForbiddenException('Admin access required');
+    return this.tenantsService.reject(id, body?.reason, req.user.sub);
   }
 
   // 3. GET ONE TENANT: GET /trishul/tenants/:id
@@ -56,7 +67,7 @@ export class TenantsController {
     @Param('id') id: string,
     @Req() req: { user?: { sub?: string; role?: string } },
   ) {
-    const tenant = await this.tenantsService.findOne(id);
+    const tenant = await this.tenantsService.findOne(id, req.user?.role === 'admin' ? req.user.sub : undefined);
     if (
       req.user?.role === 'tenant' &&
       tenant.userId &&
@@ -73,11 +84,12 @@ export class TenantsController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() createTenantDto: CreateTenantDto,
-    @Req() req: { user?: { sub?: string } },
+    @Req() req: { user?: { sub?: string; role?: string } },
   ) {
+    if (req.user?.role !== 'admin' || !req.user.sub) throw new ForbiddenException('Admin access required');
     return this.tenantsService.create({
       ...createTenantDto,
-      ...(req.user?.sub ? { ownerId: req.user.sub } : {}),
+      ownerId: req.user.sub,
     } as CreateTenantDto);
   }
 
@@ -95,12 +107,13 @@ export class TenantsController {
         throw new ForbiddenException('तुम्ही फक्त स्वतःचीच माहिती बदलू शकता');
       }
     }
-    return this.tenantsService.update(id, updateTenantDto);
+    return this.tenantsService.update(id, updateTenantDto, req.user?.role === 'admin' ? req.user.sub : undefined);
   }
 
   // 6. DELETE TENANT: DELETE /trishul/tenants/:id
+  @UseGuards(JwtAuthGuard)
   @Delete(':id')
-  async remove(@Param('id') id: string) {
-    return this.tenantsService.remove(id);
+  async remove(@Param('id') id: string, @Req() req: { user?: { sub?: string; role?: string } }) {
+    return this.tenantsService.remove(id, req.user?.role === 'admin' ? req.user.sub : undefined);
   }
 }

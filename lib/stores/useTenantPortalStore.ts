@@ -12,17 +12,30 @@ export interface TenantPortalProperty {
 }
 
 export interface TenantPortalTenant {
+  id?: string;
+  _id?: string;
+  userId?: string;
   name?: string;
   email?: string;
+  phone?: string;
+  emergencyContact?: string;
   propertyName?: string;
   unit?: string;
+  wing?: string;
   monthlyRent?: number;
+  securityDeposit?: number;
+  moveInDate?: string;
   leaseEndDate?: string;
+  aadhaarNumber?: string;
+  policeVerification?: string;
+  status?: string;
+  notes?: string;
 }
 
 export interface TenantPortalPayment {
   id?: string;
   _id?: string;
+  tenantId?: string;
   tenantName?: string;
   receiptNo?: string;
   propertyName?: string;
@@ -37,6 +50,7 @@ export interface TenantPortalPayment {
 export interface TenantPortalLease {
   id?: string;
   _id?: string;
+  tenantId?: string;
   leaseNumber?: string;
   tenantName?: string;
   propertyName?: string;
@@ -130,6 +144,11 @@ export const useTenantPortalStore = create<TenantPortalState>((set, get) => ({
       const tenant =
         toArray<TenantPortalTenant>(tenantResponse).find(
           (item) =>
+            (!!user.id &&
+              (item.userId === user.id ||
+                item.userId === user._id ||
+                item.id === user.id ||
+                item._id === user.id)) ||
             (email && item.email?.toLowerCase() === email) ||
             (name && item.name?.toLowerCase() === name),
         ) || null;
@@ -144,15 +163,69 @@ export const useTenantPortalStore = create<TenantPortalState>((set, get) => ({
 
       const payments = toArray<TenantPortalPayment>(
         paymentResponse,
-      ).filter(
-        (item) => item.tenantName?.toLowerCase() === name,
-      );
+      ).filter((item) => {
+        if (!tenant) return false;
+
+        const tenantId = tenant.id || tenant._id;
+        if (
+          tenantId &&
+          item.tenantId &&
+          item.tenantId.toString() === tenantId.toString()
+        ) return true;
+
+        const names = new Set(
+          [tenant.name, name]
+            .map((value) => (value || "").trim().toLowerCase())
+            .filter(Boolean),
+        );
+        const paymentName = item.tenantName?.trim().toLowerCase();
+        if (paymentName && names.has(paymentName)) return true;
+
+        const propertyName =
+          tenant.propertyName?.trim().toLowerCase();
+        const unit = tenant.unit?.trim().toLowerCase();
+        return (
+          !!propertyName &&
+          !!unit &&
+          item.propertyName?.trim().toLowerCase() === propertyName &&
+          item.unit?.trim().toLowerCase() === unit
+        );
+      });
 
       const lease =
-        toArray<TenantPortalLease>(leaseResponse).find(
-          (item) =>
-            item.tenantName?.trim().toLowerCase() === name?.trim(),
-        ) ?? null;
+        (() => {
+          const leases = toArray<TenantPortalLease>(leaseResponse);
+          const tenantId = tenant?.id || tenant?._id;
+          const tenantNames = new Set(
+            [tenant?.name, name].map((value) =>
+              (value || "").trim().toLowerCase(),
+            ).filter(Boolean),
+          );
+          const propertyName = tenant?.propertyName?.trim().toLowerCase();
+          const unit = tenant?.unit?.trim().toLowerCase();
+
+          return leases.find((item) => {
+            const leaseTenantId = item.tenantId?.toString();
+            if (
+              tenantId &&
+              leaseTenantId &&
+              leaseTenantId === tenantId.toString()
+            ) return true;
+
+            const leaseTenantName =
+              item.tenantName?.trim().toLowerCase();
+            if (leaseTenantName && tenantNames.has(leaseTenantName)) {
+              return true;
+            }
+
+            return (
+              !!propertyName &&
+              !!unit &&
+              item.propertyName?.trim().toLowerCase() === propertyName &&
+              item.unit?.trim().toLowerCase() === unit
+            );
+          }) ?? (tenant && leases.length === 1 ? leases[0] : null);
+        })();
 
       const documents = toArray<TenantPortalDocument>(
         documentResponse,
