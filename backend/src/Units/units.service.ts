@@ -105,7 +105,7 @@ export class UnitsService {
 
         for (const item of items) {
             const unitNumber = this.normalize(item.unitNumber);
-            const values = {
+            const values: Record<string, unknown> = {
                 wing: (item.wing ?? '').trim().toUpperCase(),
                 floor: item.floor ?? 0,
                 type: (item.type ?? '').trim(),
@@ -113,6 +113,29 @@ export class UnitsService {
                 depositAmount: Number(item.depositAmount) || 0,
                 status: item.status ?? 'vacant',
             };
+
+            if (item.carpetArea !== undefined) values.carpetArea = Number(item.carpetArea) || 0;
+            if (item.builtUpArea !== undefined) values.builtUpArea = Number(item.builtUpArea) || 0;
+            if (item.superBuiltUpArea !== undefined) values.superBuiltUpArea = Number(item.superBuiltUpArea) || 0;
+            if (item.balconyArea !== undefined) values.balconyArea = Number(item.balconyArea) || 0;
+            if (item.bedrooms !== undefined) values.bedrooms = Number(item.bedrooms) || 0;
+            if (item.bathrooms !== undefined) values.bathrooms = Number(item.bathrooms) || 0;
+            if (item.balconies !== undefined) values.balconies = Number(item.balconies) || 0;
+            if (item.facing !== undefined) values.facing = item.facing;
+            if (item.floorLabel !== undefined) values.floorLabel = item.floorLabel.trim();
+            if (item.viewType !== undefined) values.viewType = item.viewType.trim();
+            if (item.furnishingStatus !== undefined) values.furnishingStatus = item.furnishingStatus;
+            if (item.furnishings !== undefined) values.furnishings = item.furnishings;
+            if (item.amenities !== undefined) values.amenities = item.amenities;
+            if (item.parkingSlots !== undefined) values.parkingSlots = Number(item.parkingSlots) || 0;
+            if (item.parkingType !== undefined) values.parkingType = item.parkingType;
+            if (item.maintenanceCharges !== undefined) values.maintenanceCharges = Number(item.maintenanceCharges) || 0;
+            if (item.rentFrequency !== undefined) values.rentFrequency = item.rentFrequency;
+            if (item.availableFrom !== undefined) values.availableFrom = item.availableFrom ? new Date(item.availableFrom) : null;
+            if (item.isAvailableForRent !== undefined) values.isAvailableForRent = item.isAvailableForRent;
+            if (item.floorPlanImage !== undefined) values.floorPlanImage = item.floorPlanImage;
+            if (item.roomImages !== undefined) values.roomImages = item.roomImages;
+            if (item.description !== undefined) values.description = item.description.trim();
 
             const current = existingByNumber.get(unitNumber);
 
@@ -289,6 +312,149 @@ export class UnitsService {
         );
 
         return releasedCount;
+    }
+
+    // ---------- per-unit CRUD ----------
+
+    async findOne(
+        organizationId: string,
+        propertyId: string,
+        unitNumber: string,
+    ): Promise<UnitDocument> {
+        this.checkId(propertyId);
+        const filter: Record<string, unknown> = {
+            propertyId: new Types.ObjectId(propertyId),
+            unitNumber: this.normalize(unitNumber),
+            isDeleted: false,
+        };
+        if (organizationId && isValidObjectId(organizationId)) {
+            filter.organizationId = new Types.ObjectId(organizationId);
+        }
+
+        const unit = await this.unitModel.findOne(filter).exec();
+        if (!unit) {
+            throw new NotFoundException(`Unit ${this.normalize(unitNumber)} not found`);
+        }
+        return unit;
+    }
+
+    async createOne(
+        organizationId: string,
+        propertyId: string,
+        dto: UnitItemDto,
+    ): Promise<UnitDocument> {
+        this.checkId(propertyId);
+        const propId = new Types.ObjectId(propertyId);
+        const unitNumber = this.normalize(dto.unitNumber);
+
+        const property = await this.propertyModel.findById(propId).lean().exec();
+        if (!property) {
+            throw new NotFoundException('Property not found');
+        }
+
+        const existing = await this.unitModel
+            .findOne({ propertyId: propId, unitNumber, isDeleted: false })
+            .lean()
+            .exec();
+        if (existing) {
+            throw new ConflictException(`Unit ${unitNumber} already exists in this property`);
+        }
+
+        const orgId =
+            organizationId && isValidObjectId(organizationId)
+                ? new Types.ObjectId(organizationId)
+                : new Types.ObjectId();
+
+        const created = await this.unitModel.create({
+            ...dto,
+            organizationId: orgId,
+            propertyId: propId,
+            unitNumber,
+            wing: (dto.wing ?? '').trim().toUpperCase(),
+            floor: dto.floor ?? 0,
+            type: (dto.type ?? '').trim(),
+            rentAmount: Number(dto.rentAmount) || 0,
+            depositAmount: Number(dto.depositAmount) || 0,
+            status: dto.status ?? 'vacant',
+            availableFrom: dto.availableFrom ? new Date(dto.availableFrom) : null,
+            isDeleted: false,
+        });
+
+        await this.refreshPropertyCounts(propId);
+        return created;
+    }
+
+    async updateOne(
+        organizationId: string,
+        propertyId: string,
+        unitNumber: string,
+        dto: Partial<UnitItemDto>,
+    ): Promise<UnitDocument> {
+        const current = await this.findOne(organizationId, propertyId, unitNumber);
+
+        const updateData: Record<string, unknown> = { ...dto };
+        if (dto.unitNumber !== undefined) {
+            const nextNumber = this.normalize(dto.unitNumber);
+            if (nextNumber !== current.unitNumber) {
+                const duplicate = await this.unitModel
+                    .findOne({
+                        propertyId: current.propertyId,
+                        unitNumber: nextNumber,
+                        isDeleted: false,
+                        _id: { $ne: current._id },
+                    })
+                    .lean()
+                    .exec();
+                if (duplicate) {
+                    throw new ConflictException(`Unit ${nextNumber} already exists in this property`);
+                }
+            }
+            updateData.unitNumber = nextNumber;
+        }
+        if (dto.wing !== undefined) updateData.wing = dto.wing.trim().toUpperCase();
+        if (dto.type !== undefined) updateData.type = dto.type.trim();
+        if (dto.availableFrom !== undefined) {
+            updateData.availableFrom = dto.availableFrom ? new Date(dto.availableFrom) : null;
+        }
+        // Keep occupied status locked if a tenant lives in this unit
+        if (current.tenantId && dto.status !== undefined) {
+            delete updateData.status;
+        }
+
+        const updated = await this.unitModel
+            .findOneAndUpdate(
+                { _id: current._id, isDeleted: false },
+                { $set: updateData },
+                { returnDocument: 'after', runValidators: true },
+            )
+            .exec();
+
+        if (!updated) {
+            throw new NotFoundException(`Unit ${this.normalize(unitNumber)} not found`);
+        }
+
+        await this.refreshPropertyCounts(current.propertyId);
+        return updated;
+    }
+
+    async removeOne(
+        organizationId: string,
+        propertyId: string,
+        unitNumber: string,
+    ): Promise<{ success: boolean; message: string }> {
+        const current = await this.findOne(organizationId, propertyId, unitNumber);
+        if (current.tenantId || current.status === 'occupied') {
+            throw new ConflictException(
+                `Cannot delete ${current.unitNumber}: a tenant is living there`,
+            );
+        }
+
+        await this.unitModel
+            .updateOne({ _id: current._id }, { $set: { isDeleted: true } })
+            .exec();
+
+        await this.refreshPropertyCounts(current.propertyId);
+        return { success: true, message: `Unit ${current.unitNumber} deleted successfully` };
     }
 
     // ---------- small helpers ----------

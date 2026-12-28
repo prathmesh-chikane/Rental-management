@@ -20,12 +20,37 @@ export interface UnitDraft {
     rentAmount: number;
     depositAmount: number;
     hasTenant: boolean; // true = a tenant lives here; this unit cannot be removed or switched
+    carpetArea?: number;
+    builtUpArea?: number;
+    superBuiltUpArea?: number;
+    balconyArea?: number;
+    bedrooms?: number;
+    bathrooms?: number;
+    balconies?: number;
+    facing?: string;
+    floorLabel?: string;
+    viewType?: string;
+    furnishingStatus?: string;
+    furnishings?: string[];
+    amenities?: string[];
+    parkingSlots?: number;
+    parkingType?: string;
+    maintenanceCharges?: number;
+    rentFrequency?: string;
+    availableFrom?: string;
+    isAvailableForRent?: boolean;
+    floorPlanImage?: string;
+    roomImages?: {
+        living?: string;
+        kitchen?: string;
+        bedroom?: string;
+        bathroom?: string;
+        balcony?: string;
+    };
+    description?: string;
 }
 
-export type UnitPayload = Pick<
-    UnitDraft,
-    "unitNumber" | "wing" | "floor" | "type" | "rentAmount" | "depositAmount"
-> & { status: StoredUnitStatus };
+export type UnitPayload = Omit<UnitDraft, "status" | "hasTenant"> & { status: StoredUnitStatus };
 
 // What the user types in the "Generate units" box (all text, like every <input>).
 export interface GeneratorInput {
@@ -190,6 +215,34 @@ export function unitFromApi(data: unknown): UnitDraft {
         rentAmount: Number.isFinite(rentAmount) && rentAmount >= 0 ? rentAmount : 0,
         depositAmount: Number.isFinite(depositAmount) && depositAmount >= 0 ? depositAmount : 0,
         hasTenant: Boolean(raw.tenantId),
+        carpetArea: Number(raw.carpetArea ?? 0) || 0,
+        builtUpArea: Number(raw.builtUpArea ?? 0) || 0,
+        superBuiltUpArea: Number(raw.superBuiltUpArea ?? 0) || 0,
+        balconyArea: Number(raw.balconyArea ?? 0) || 0,
+        bedrooms: Number(raw.bedrooms ?? 0) || 0,
+        bathrooms: Number(raw.bathrooms ?? 0) || 0,
+        balconies: Number(raw.balconies ?? 0) || 0,
+        facing: String(raw.facing ?? ""),
+        floorLabel: String(raw.floorLabel ?? ""),
+        viewType: String(raw.viewType ?? ""),
+        furnishingStatus: String(raw.furnishingStatus ?? "Unfurnished"),
+        furnishings: Array.isArray(raw.furnishings) ? raw.furnishings.map(String) : [],
+        amenities: Array.isArray(raw.amenities) ? raw.amenities.map(String) : [],
+        parkingSlots: Number(raw.parkingSlots ?? 0) || 0,
+        parkingType: String(raw.parkingType ?? ""),
+        maintenanceCharges: Number(raw.maintenanceCharges ?? 0) || 0,
+        rentFrequency: String(raw.rentFrequency ?? "Monthly"),
+        availableFrom:
+            typeof raw.availableFrom === "string" && raw.availableFrom
+                ? raw.availableFrom.slice(0, 10)
+                : "",
+        isAvailableForRent: raw.isAvailableForRent !== false,
+        floorPlanImage: typeof raw.floorPlanImage === "string" ? raw.floorPlanImage : "",
+        roomImages:
+            raw.roomImages && typeof raw.roomImages === "object"
+                ? (raw.roomImages as UnitDraft["roomImages"])
+                : {},
+        description: String(raw.description ?? ""),
     };
 }
 

@@ -42,6 +42,7 @@ export type ExploreProperty = {
   _id?: string;
   name: string;
   location?: string;
+  type?: string;
   rent?: number;
   units?: number;
   totalFloors?: number;
@@ -49,6 +50,12 @@ export type ExploreProperty = {
   floorPlanImage?: string;
   tags?: string[];
   carpetArea?: number | string; // property-level "Avg. Carpet Area" saved by the admin form
+  constructionYear?: number;
+  reraNumber?: string;
+  landmark?: string;
+  managerName?: string;
+  managerPhone?: string;
+  description?: string;
   roomImages?: {
     living?: string;
     kitchen?: string;
@@ -140,6 +147,34 @@ type Unit = {
   rent: number;
   type: UnitType;
   carpet?: number;
+  builtUpArea?: number;
+  superBuiltUpArea?: number;
+  balconyArea?: number;
+  deposit?: number;
+  maintenance?: number;
+  rentFrequency?: string;
+  availableFrom?: string;
+  facing?: string;
+  floorLabel?: string;
+  viewType?: string;
+  furnishingStatus?: string;
+  furnishings?: string[];
+  amenities?: string[];
+  parkingSlots?: number;
+  parkingType?: string;
+  bedrooms?: number;
+  bathrooms?: number;
+  balconies?: number;
+  floorPlanImage?: string;
+  roomImages?: {
+    living?: string;
+    kitchen?: string;
+    bedroom?: string;
+    bathroom?: string;
+    bath?: string;
+    balcony?: string;
+  };
+  description?: string;
 };
 
 const rentFor = (floor: number, type: UnitType) =>
@@ -526,12 +561,40 @@ export default function ExploreSection({
           status?: string;
           tenantId?: string | null;
           rentAmount?: number;
+          depositAmount?: number;
+          maintenanceCharges?: number;
           type?: string;
           carpetArea?: number | string;
+          builtUpArea?: number | string;
+          superBuiltUpArea?: number | string;
+          balconyArea?: number | string;
+          rentFrequency?: string;
+          availableFrom?: string;
           carpet_area?: number | string;
           area?: number | string;
           areaSqFt?: number | string;
           sqft?: number | string;
+          facing?: string;
+          floorLabel?: string;
+          viewType?: string;
+          furnishingStatus?: string;
+          furnishings?: string[];
+          amenities?: string[];
+          parkingSlots?: number;
+          parkingType?: string;
+          bedrooms?: number;
+          bathrooms?: number;
+          balconies?: number;
+          floorPlanImage?: string;
+          roomImages?: {
+            living?: string;
+            kitchen?: string;
+            bedroom?: string;
+            bathroom?: string;
+            bath?: string;
+            balcony?: string;
+          };
+          description?: string;
         }>
       >(`/properties/${property._id}/units`)
       .then((data) => {
@@ -558,12 +621,41 @@ export default function ExploreSection({
               carpet: [u.carpetArea, u.carpet_area, u.area, u.areaSqFt, u.sqft]
                 .map(Number)
                 .find((n) => n > 0),
+              builtUpArea:
+                Number(u.builtUpArea) > 0 ? Number(u.builtUpArea) : undefined,
+              superBuiltUpArea:
+                Number(u.superBuiltUpArea) > 0
+                  ? Number(u.superBuiltUpArea)
+                  : undefined,
+              balconyArea:
+                Number(u.balconyArea) > 0 ? Number(u.balconyArea) : undefined,
+              rentFrequency: u.rentFrequency,
+              availableFrom:
+                typeof u.availableFrom === "string" && u.availableFrom
+                  ? u.availableFrom.slice(0, 10)
+                  : undefined,
               status,
               rent:
                 u.rentAmount && u.rentAmount > 0
                   ? u.rentAmount
                   : (listedRent ?? type.baseRent),
               type,
+              deposit: u.depositAmount,
+              maintenance: u.maintenanceCharges,
+              facing: u.facing,
+              floorLabel: u.floorLabel,
+              viewType: u.viewType,
+              furnishingStatus: u.furnishingStatus,
+              furnishings: Array.isArray(u.furnishings) ? u.furnishings : [],
+              amenities: Array.isArray(u.amenities) ? u.amenities : [],
+              parkingSlots: u.parkingSlots,
+              parkingType: u.parkingType,
+              bedrooms: u.bedrooms,
+              bathrooms: u.bathrooms,
+              balconies: u.balconies,
+              floorPlanImage: u.floorPlanImage,
+              roomImages: u.roomImages,
+              description: u.description,
             };
           }),
         );
@@ -598,9 +690,15 @@ export default function ExploreSection({
     [unitsLoading, backendUnits, floorCount, perFloor, listedRent],
   );
 
-  const [pickedFloor, setPickedFloor] = useState<number | null>(null);
-  const floor =
-    pickedFloor === null ? floorCount : Math.min(pickedFloor, floorCount);
+  // backend मधील सर्व units पैकी minimum rent calculate करणे.
+  const startingRent =
+    backendUnits && backendUnits.length > 0
+      ? Math.min(...backendUnits.map((unit) => unit.rent))
+      : null;
+
+  const [pickedFloor, setPickedFloor] = useState<number>(1);
+  const floor = Math.min(pickedFloor, floorCount);
+
   const [unitId, setUnitId] = useState<string | null>(null);
   const [hoveredFloor, setHoveredFloor] = useState<number | null>(null);
   const [roomPhoto, setRoomPhoto] = useState(0);
@@ -671,30 +769,46 @@ export default function ExploreSection({
       items
         .map((i) => ({ label: i.label, src: resolveImageUrl(i.src) }))
         .filter((i): i is { label: string; src: string } => Boolean(i.src));
-    const r = property?.roomImages;
+    const r = selectedUnit?.roomImages;
+    const p = property?.roomImages;
     const fallbackByLabel = new Map(
       INTERIOR_PHOTOS.map((item) => [item.label, item.src]),
     );
     const roomPhotos = [
       {
         label: "Living room",
-        src: resolveImageUrl(r?.living) ?? fallbackByLabel.get("Living room"),
+        src:
+          resolveImageUrl(r?.living) ??
+          resolveImageUrl(p?.living) ??
+          fallbackByLabel.get("Living room"),
       },
       {
         label: "Kitchen",
-        src: resolveImageUrl(r?.kitchen) ?? fallbackByLabel.get("Kitchen"),
+        src:
+          resolveImageUrl(r?.kitchen) ??
+          resolveImageUrl(p?.kitchen) ??
+          fallbackByLabel.get("Kitchen"),
       },
       {
         label: "Bathroom",
-        src: resolveImageUrl(r?.bath) ?? fallbackByLabel.get("Bathroom"),
+        src:
+          resolveImageUrl(r?.bathroom || r?.bath) ??
+          resolveImageUrl(p?.bath) ??
+          fallbackByLabel.get("Bathroom"),
       },
       {
         label: "Bedroom",
-        src: resolveImageUrl(r?.bedroom) ?? fallbackByLabel.get("Bedroom"),
+        src:
+          resolveImageUrl(r?.bedroom) ??
+          resolveImageUrl(p?.bedroom) ??
+          fallbackByLabel.get("Bedroom"),
       },
       {
         label: "Balcony",
-        src: resolveImageUrl(r?.balcony) ?? fallbackByLabel.get("Balcony"),
+        src:
+          resolveImageUrl(r?.balcony) ??
+          resolveImageUrl(p?.balcony) ??
+          fallbackByLabel.get("Balcony"),
       },
     ].filter((item): item is { label: string; src: string } =>
       Boolean(item.src),
@@ -702,13 +816,13 @@ export default function ExploreSection({
     const basic = toList([{ label: "Building", src: property?.image }]);
     const real = [
       ...roomPhotos,
-      ...basic.filter((b) => !roomPhotos.some((p) => p.src === b.src)),
+      ...basic.filter((b) => !roomPhotos.some((x) => x.src === b.src)),
     ];
     if (!property) {
       return { list: INTERIOR_PHOTOS, isSample: true };
     }
     return { list: real, isSample: false };
-  }, [property]);
+  }, [property, selectedUnit]);
 
   const scrollToSection = () =>
     sectionRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -800,34 +914,62 @@ export default function ExploreSection({
     <section
       ref={sectionRef}
       id="explore"
-      className={`${inter.className} scroll-mt-16 bg-slate-50 py-10 text-slate-900 lg:py-14`}
+      className={`${inter.className} scroll-mt-16 border-y border-slate-200/80 bg-[#FAFAFB] py-12 text-slate-900 antialiased lg:py-16`}
     >
+      <style jsx global>{`
+        .tower-floor {
+          cursor: pointer;
+        }
+        .tower-floor rect[fill="transparent"] {
+          cursor: pointer;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          #explore *,
+          #explore *::before,
+          #explore *::after {
+            transition-duration: 0.01ms !important;
+            animation-duration: 0.01ms !important;
+          }
+        }
+      `}</style>
       {selectedUnit === null ? (
         /* ================= LIST VIEW ================= */
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
+          <header className="flex flex-col gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
               <a
                 href="#properties"
-                className={`inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-900 ${FOCUS}`}
+                className={`inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-slate-500 transition hover:text-indigo-600 ${FOCUS}`}
               >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 {property ? "All properties" : "Choose a property"}
               </a>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-                {buildingName}
-              </h2>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+                <h2 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                  {buildingName}
+                </h2>
+                {property?.type && (
+                  <span className="inline-flex items-center rounded-md border border-indigo-200/70 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
+                    {property.type}
+                  </span>
+                )}
+              </div>
               <p className="mt-1.5 flex items-center gap-1.5 text-sm text-slate-500">
-                <MapPin className="h-4 w-4" aria-hidden="true" />
+                <MapPin
+                  className="h-3.5 w-3.5 text-slate-400"
+                  aria-hidden="true"
+                />
                 {buildingLocation}
               </p>
             </div>
-            {listedRent !== null && (
-              <div className={`${CARD} px-4 py-3`}>
-                <p className="text-xs text-slate-500">Starting rent</p>
-                <p className="text-xl font-semibold">
-                  {formatRent(listedRent)}
-                  <span className="text-sm font-normal text-slate-500">
+            {startingRent !== null && (
+              <div className="shrink-0 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  Starting rent
+                </p>
+                <p className="mt-0.5 text-xl font-semibold tabular-nums tracking-tight text-slate-900">
+                  {formatRent(startingRent)}
+                  <span className="text-xs font-normal text-slate-500">
                     {" "}
                     / month
                   </span>
@@ -837,35 +979,50 @@ export default function ExploreSection({
           </header>
 
           {/* Stat cards */}
-          <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <dl className="mt-6 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             {[
               {
                 label: "Total homes",
                 value: allUnits.length,
                 tone: "text-slate-900",
+                dot: "bg-indigo-500",
               },
               {
                 label: "Available",
                 value: counts.available,
                 tone: "text-emerald-600",
+                dot: "bg-emerald-500",
               },
               {
                 label: "Reserved",
                 value: counts.reserved,
                 tone: "text-amber-600",
+                dot: "bg-amber-500",
               },
               {
                 label: "Occupied",
                 value: counts.occupied,
-                tone: "text-slate-500",
+                tone: "text-slate-600",
+                dot: "bg-slate-400",
               },
             ].map((s) => (
-              <div key={s.label} className={`${CARD} p-4`}>
-                <dt className="text-sm text-slate-500">{s.label}</dt>
-                <dd className={`mt-1 text-2xl font-semibold ${s.tone}`}>
+              <div
+                key={s.label}
+                className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs transition hover:border-slate-300/80"
+              >
+                <dt className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${s.dot}`}
+                    aria-hidden="true"
+                  />
+                  {s.label}
+                </dt>
+                <dd
+                  className={`mt-2 text-2xl font-semibold tabular-nums tracking-tight ${s.tone}`}
+                >
                   {unitsLoading ? (
                     <span
-                      className="mt-1 block h-7 w-12 animate-pulse rounded bg-slate-200 motion-reduce:animate-none"
+                      className="mt-1 block h-7 w-12 animate-pulse rounded-md bg-slate-200/70 motion-reduce:animate-none"
                       aria-label="Loading"
                     />
                   ) : (
@@ -876,7 +1033,122 @@ export default function ExploreSection({
             ))}
           </dl>
 
-          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+          {/* Property Details & Amenities */}
+          {property &&
+            (property.description ||
+              property.type ||
+              property.landmark ||
+              property.constructionYear ||
+              property.reraNumber ||
+              property.managerName ||
+              property.managerPhone ||
+              (property.tags && property.tags.length > 0)) && (
+              <div className={`${CARD} mt-4 space-y-4 p-5`}>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="max-w-2xl space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        Property Overview
+                      </h3>
+                      {property.type && (
+                        <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                          {property.type}
+                        </span>
+                      )}
+                    </div>
+                    {property.description && (
+                      <p className="text-sm leading-relaxed text-slate-600">
+                        {property.description}
+                      </p>
+                    )}
+                  </div>
+                  {(property.managerName || property.managerPhone) && (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
+                      <p className="font-semibold text-slate-500">
+                        Property contact
+                      </p>
+                      {property.managerName && (
+                        <p className="mt-0.5 font-medium text-slate-900">
+                          {property.managerName}
+                        </p>
+                      )}
+                      {property.managerPhone && (
+                        <p className="text-slate-600">
+                          {property.managerPhone}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {(property.landmark ||
+                  property.constructionYear ||
+                  property.reraNumber ||
+                  property.totalFloors) && (
+                    <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                      {property.landmark && (
+                        <div className="rounded-lg bg-slate-50 px-3 py-2">
+                          <dt className="text-slate-500">Landmark</dt>
+                          <dd className="font-semibold text-slate-900">
+                            {property.landmark}
+                          </dd>
+                        </div>
+                      )}
+                      {property.constructionYear && (
+                        <div className="rounded-lg bg-slate-50 px-3 py-2">
+                          <dt className="text-slate-500">Built Year</dt>
+                          <dd className="font-semibold text-slate-900">
+                            {property.constructionYear}
+                          </dd>
+                        </div>
+                      )}
+                      {property.totalFloors && (
+                        <div className="rounded-lg bg-slate-50 px-3 py-2">
+                          <dt className="text-slate-500">Total Floors</dt>
+                          <dd className="font-semibold text-slate-900">
+                            {property.totalFloors}
+                          </dd>
+                        </div>
+                      )}
+                      {property.reraNumber && (
+                        <div className="rounded-lg bg-slate-50 px-3 py-2">
+                          <dt className="text-slate-500">RERA No.</dt>
+                          <dd className="font-semibold text-slate-900">
+                            {property.reraNumber}
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  )}
+
+                {property.tags && property.tags.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-slate-500">
+                      Amenities
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {property.tags.map((tag) => {
+                        const Icon = amenityIcon(tag);
+                        return (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700"
+                          >
+                            <Icon
+                              className="h-3.5 w-3.5 text-indigo-600"
+                              aria-hidden="true"
+                            />
+                            {tag}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+          <div className="mt-8 grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
             {/* Building card */}
             <aside className={`${CARD} p-4 lg:sticky lg:top-24 lg:self-start`}>
               <div className="mb-3 flex items-center gap-2 text-sm font-medium">
@@ -1143,11 +1415,10 @@ export default function ExploreSection({
                           onMouseLeave={() => setHoveredFloor(null)}
                           aria-pressed={active}
                           aria-label={`Floor ${f}, ${free} of ${unitsOn(f).length} available`}
-                          className={`relative h-10 min-w-10 shrink-0 rounded-lg border px-3 text-sm font-medium transition ${FOCUS} ${
-                            active
-                              ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
-                              : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                          }`}
+                          className={`relative h-10 min-w-10 shrink-0 rounded-lg border px-3 text-sm font-medium transition ${FOCUS} ${active
+                            ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                            }`}
                         >
                           {f}
                           {free > 0 && (
@@ -1264,11 +1535,10 @@ export default function ExploreSection({
                             type="button"
                             disabled={occupied}
                             onClick={() => openUnit(unit)}
-                            className={`mt-4 flex w-full items-center justify-center gap-1 rounded-lg border px-4 py-2 text-sm font-semibold transition ${FOCUS} ${
-                              occupied
-                                ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
-                                : "border-slate-200 bg-white text-slate-900 hover:border-indigo-600 hover:text-indigo-600"
-                            }`}
+                            className={`mt-4 flex w-full items-center justify-center gap-1 rounded-lg border px-4 py-2 text-sm font-semibold transition ${FOCUS} ${occupied
+                              ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
+                              : "border-slate-200 bg-white text-slate-900 hover:border-indigo-600 hover:text-indigo-600"
+                              }`}
                           >
                             {occupied ? "Not available" : "View details"}
                             {!occupied && (
@@ -1412,10 +1682,12 @@ export default function ExploreSection({
               <div className={`${CARD} unit-detail p-5`}>
                 <h3 className="text-sm font-semibold">Floor plan</h3>
                 <div className="mt-3">
-                  {property?.floorPlanImage ? (
+                  {selectedUnit.floorPlanImage || property?.floorPlanImage ? (
                     <img
-                      src={resolveImageUrl(property.floorPlanImage)}
-                      alt={`${buildingName} floor plan`}
+                      src={resolveImageUrl(
+                        selectedUnit.floorPlanImage || property?.floorPlanImage,
+                      )}
+                      alt={`${selectedUnit.id} floor plan`}
                       className="w-full rounded-lg"
                     />
                   ) : (
@@ -1430,28 +1702,245 @@ export default function ExploreSection({
                 </div>
               </div>
 
-              {property?.tags && property.tags.length > 0 && (
-                <div className={`${CARD} unit-detail p-5`}>
-                  <h3 className="text-sm font-semibold">Amenities</h3>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {property.tags.map((tag) => {
-                      const Icon = amenityIcon(tag);
-                      return (
-                        <span
-                          key={tag}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700"
-                        >
-                          <Icon
-                            className="h-3.5 w-3.5 text-indigo-600"
-                            aria-hidden="true"
-                          />
-                          {tag}
+              {(selectedUnit.description ||
+                selectedUnit.furnishingStatus ||
+                selectedUnit.facing ||
+                selectedUnit.viewType ||
+                selectedUnit.floorLabel ||
+                selectedUnit.availableFrom ||
+                (selectedUnit.carpet ?? 0) > 0 ||
+                (selectedUnit.builtUpArea ?? 0) > 0 ||
+                (selectedUnit.superBuiltUpArea ?? 0) > 0 ||
+                (selectedUnit.balconyArea ?? 0) > 0 ||
+                (selectedUnit.parkingSlots ?? 0) > 0 ||
+                (selectedUnit.maintenance ?? 0) > 0 ||
+                (selectedUnit.bedrooms ?? 0) > 0 ||
+                (selectedUnit.bathrooms ?? 0) > 0 ||
+                (selectedUnit.balconies ?? 0) > 0 ||
+                (selectedUnit.furnishings &&
+                  selectedUnit.furnishings.length > 0)) && (
+                  <div className="unit-detail space-y-5 rounded-xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        Unit details
+                      </h3>
+                      {selectedUnit.furnishingStatus && (
+                        <span className="inline-flex items-center rounded-md border border-indigo-200/70 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                          {selectedUnit.furnishingStatus}
                         </span>
-                      );
-                    })}
+                      )}
+                    </div>
+
+                    {selectedUnit.description && (
+                      <p className="text-sm leading-relaxed text-slate-600">
+                        {selectedUnit.description}
+                      </p>
+                    )}
+
+                    {/* Area Details */}
+                    {((selectedUnit.carpet ?? 0) > 0 ||
+                      (selectedUnit.builtUpArea ?? 0) > 0 ||
+                      (selectedUnit.superBuiltUpArea ?? 0) > 0 ||
+                      (selectedUnit.balconyArea ?? 0) > 0) && (
+                        <div className="space-y-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            Area Details
+                          </p>
+                          <dl className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+                            {(selectedUnit.carpet ?? 0) > 0 && (
+                              <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                                <dt className="text-slate-500">Carpet area</dt>
+                                <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                                  {selectedUnit.carpet} sq ft
+                                </dd>
+                              </div>
+                            )}
+                            {(selectedUnit.builtUpArea ?? 0) > 0 && (
+                              <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                                <dt className="text-slate-500">Built-up area</dt>
+                                <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                                  {selectedUnit.builtUpArea} sq ft
+                                </dd>
+                              </div>
+                            )}
+                            {(selectedUnit.superBuiltUpArea ?? 0) > 0 && (
+                              <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                                <dt className="text-slate-500">Super built-up</dt>
+                                <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                                  {selectedUnit.superBuiltUpArea} sq ft
+                                </dd>
+                              </div>
+                            )}
+                            {(selectedUnit.balconyArea ?? 0) > 0 && (
+                              <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                                <dt className="text-slate-500">Balcony area</dt>
+                                <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                                  {selectedUnit.balconyArea} sq ft
+                                </dd>
+                              </div>
+                            )}
+                          </dl>
+                        </div>
+                      )}
+
+                    {/* Unit Specifications */}
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Specifications
+                      </p>
+                      <dl className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-3">
+                        {selectedUnit.floorLabel && (
+                          <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                            <dt className="text-slate-500">Floor</dt>
+                            <dd className="mt-0.5 font-semibold text-slate-900">
+                              {selectedUnit.floorLabel}
+                            </dd>
+                          </div>
+                        )}
+                        {selectedUnit.facing && (
+                          <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                            <dt className="text-slate-500">Facing</dt>
+                            <dd className="mt-0.5 font-semibold text-slate-900">
+                              {selectedUnit.facing}
+                            </dd>
+                          </div>
+                        )}
+                        {selectedUnit.viewType && (
+                          <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                            <dt className="text-slate-500">View</dt>
+                            <dd className="mt-0.5 font-semibold text-slate-900">
+                              {selectedUnit.viewType}
+                            </dd>
+                          </div>
+                        )}
+                        {(selectedUnit.bedrooms ?? 0) > 0 && (
+                          <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                            <dt className="text-slate-500">Bedrooms</dt>
+                            <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                              {selectedUnit.bedrooms}
+                            </dd>
+                          </div>
+                        )}
+                        {(selectedUnit.bathrooms ?? 0) > 0 && (
+                          <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                            <dt className="text-slate-500">Bathrooms</dt>
+                            <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                              {selectedUnit.bathrooms}
+                            </dd>
+                          </div>
+                        )}
+                        {(selectedUnit.balconies ?? 0) > 0 && (
+                          <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                            <dt className="text-slate-500">Balconies</dt>
+                            <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                              {selectedUnit.balconies}
+                            </dd>
+                          </div>
+                        )}
+                        {(selectedUnit.maintenance ?? 0) > 0 && (
+                          <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                            <dt className="text-slate-500">Maintenance</dt>
+                            <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                              ₹{selectedUnit.maintenance?.toLocaleString("en-IN")}{" "}
+                              / mo
+                            </dd>
+                          </div>
+                        )}
+                        {(selectedUnit.parkingSlots ?? 0) > 0 && (
+                          <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                            <dt className="text-slate-500">Parking</dt>
+                            <dd className="mt-0.5 font-semibold text-slate-900">
+                              {selectedUnit.parkingSlots}
+                              {selectedUnit.parkingType
+                                ? ` (${selectedUnit.parkingType})`
+                                : ""}
+                            </dd>
+                          </div>
+                        )}
+                        {selectedUnit.availableFrom && (
+                          <div className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                            <dt className="text-slate-500">Available from</dt>
+                            <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                              {new Date(
+                                selectedUnit.availableFrom,
+                              ).toLocaleDateString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                    </div>
+
+                    {selectedUnit.furnishings &&
+                      selectedUnit.furnishings.length > 0 && (
+                        <div className="space-y-2 border-t border-slate-100 pt-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                              Furnishing Status :
+                            </span>
+
+                            {selectedUnit.furnishingStatus && (
+                              <span className="text-xs font-bold text-slate-700">
+                                {selectedUnit.furnishingStatus}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                              Furnishings :
+                            </p>
+
+                            <div className="flex flex-wrap gap-1.5">
+                              {selectedUnit.furnishings.map((item) => (
+                                <span
+                                  key={item}
+                                  className="rounded-md border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
+                                >
+                                  {item}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
                   </div>
-                </div>
-              )}
+                )}
+
+              {(() => {
+                const combinedTags = Array.from(
+                  new Set([
+                    ...(selectedUnit.amenities ?? []),
+                    ...(property?.tags ?? []),
+                  ]),
+                );
+                if (combinedTags.length === 0) return null;
+                return (
+                  <div className={`${CARD} unit-detail p-5`}>
+                    <h3 className="text-sm font-semibold">Amenities</h3>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {combinedTags.map((tag) => {
+                        const Icon = amenityIcon(tag);
+                        return (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700"
+                          >
+                            <Icon
+                              className="h-3.5 w-3.5 text-indigo-600"
+                              aria-hidden="true"
+                            />
+                            {tag}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Booking card */}
@@ -1483,9 +1972,30 @@ export default function ExploreSection({
                       term: "Carpet area",
                       value: `${carpetOf(selectedUnit)} sq ft${isAvgCarpet(selectedUnit) ? " (avg.)" : ""}`,
                     },
-                    { term: "Facing", value: selectedUnit.type.facing },
-                    { term: "Floor", value: String(selectedUnit.floor) },
-                    { term: "Security deposit", value: "On request" },
+                    {
+                      term: "Facing",
+                      value: selectedUnit.facing || selectedUnit.type.facing,
+                    },
+                    {
+                      term: "Floor",
+                      value:
+                        selectedUnit.floorLabel || String(selectedUnit.floor),
+                    },
+                    {
+                      term: "Security deposit",
+                      value:
+                        selectedUnit.deposit && selectedUnit.deposit > 0
+                          ? formatRent(selectedUnit.deposit)
+                          : "On request",
+                    },
+                    ...((selectedUnit.maintenance ?? 0) > 0
+                      ? [
+                        {
+                          term: "Maintenance",
+                          value: `${formatRent(selectedUnit.maintenance!)} / month`,
+                        },
+                      ]
+                      : []),
                   ].map((row) => (
                     <div
                       key={row.term}

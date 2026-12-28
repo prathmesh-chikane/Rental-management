@@ -3,6 +3,8 @@ import { Transform, Type } from 'class-transformer';
 import {
     ArrayMaxSize,
     IsArray,
+    IsBoolean,
+    IsDateString,
     IsIn,
     IsInt,
     IsNumber,
@@ -13,12 +15,45 @@ import {
     Min,
     ValidateNested,
 } from 'class-validator';
-import { UNIT_STATUSES } from '../Unit.schema.js';
-import type { UnitStatus } from '../Unit.schema.js';
+import {
+    FURNISHING_STATUSES,
+    PARKING_TYPES,
+    RENT_FREQUENCIES,
+    UNIT_FACINGS,
+    UNIT_STATUSES,
+} from '../Unit.schema.js';
+import type {
+    FurnishingStatus,
+    ParkingType,
+    RentFrequency,
+    UnitFacing,
+    UnitStatus,
+} from '../Unit.schema.js';
+
+export class RoomImagesDto {
+    @IsOptional()
+    @IsString()
+    living?: string;
+
+    @IsOptional()
+    @IsString()
+    kitchen?: string;
+
+    @IsOptional()
+    @IsString()
+    bedroom?: string;
+
+    @IsOptional()
+    @IsString()
+    bathroom?: string;
+
+    @IsOptional()
+    @IsString()
+    balcony?: string;
+}
 
 // One unit sent by the frontend form
 export class UnitItemDto {
-    // Letters, numbers, single spaces, - and /. Example: Flat 101, A-101, SHOP-1
     @IsString()
     @MaxLength(20)
     @Matches(/^(?!.* {2})[A-Za-z0-9][A-Za-z0-9 /-]*$/, {
@@ -54,6 +89,116 @@ export class UnitItemDto {
     @IsNumber()
     @Min(0)
     depositAmount: number;
+
+    // --- Area Details ---
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    carpetArea?: number;
+
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    builtUpArea?: number;
+
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    superBuiltUpArea?: number;
+
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    balconyArea?: number;
+
+    // --- Room Details ---
+    @IsOptional()
+    @IsInt()
+    @Min(0)
+    bedrooms?: number;
+
+    @IsOptional()
+    @IsInt()
+    @Min(0)
+    bathrooms?: number;
+
+    @IsOptional()
+    @IsInt()
+    @Min(0)
+    balconies?: number;
+
+    // --- Unit Details ---
+    @IsOptional()
+    @IsIn(UNIT_FACINGS)
+    facing?: UnitFacing;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(30)
+    floorLabel?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(50)
+    viewType?: string;
+
+    // --- Furnishing Details ---
+    @IsOptional()
+    @IsIn(FURNISHING_STATUSES)
+    furnishingStatus?: FurnishingStatus;
+
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    furnishings?: string[];
+
+    // --- Amenities & Parking ---
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    amenities?: string[];
+
+    @IsOptional()
+    @IsInt()
+    @Min(0)
+    parkingSlots?: number;
+
+    @IsOptional()
+    @IsIn(PARKING_TYPES)
+    parkingType?: ParkingType;
+
+    // --- Rental Details ---
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    maintenanceCharges?: number;
+
+    @IsOptional()
+    @IsIn(RENT_FREQUENCIES)
+    rentFrequency?: RentFrequency;
+
+    @IsOptional()
+    @IsDateString()
+    availableFrom?: string | null;
+
+    @IsOptional()
+    @IsBoolean()
+    isAvailableForRent?: boolean;
+
+    // --- Images & Description ---
+    @IsOptional()
+    @IsString()
+    floorPlanImage?: string;
+
+    @IsOptional()
+    @ValidateNested()
+    @Type(() => RoomImagesDto)
+    roomImages?: RoomImagesDto;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(1000)
+    description?: string;
 }
 
 // The full list of units of one property
