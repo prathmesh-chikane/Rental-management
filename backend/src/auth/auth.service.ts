@@ -265,6 +265,7 @@ export class AuthService {
         email: user.email,
         role: user.role,
         organizationId: user.organizationId,
+        permissions: user.permissions,
       },
     };
   }

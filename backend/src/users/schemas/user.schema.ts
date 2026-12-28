@@ -1,23 +1,45 @@
-// ही MongoDB (Mongoose) Schema फाइल आहे: Database मधील Collection ची रचना ठरवते.
+
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 
 // User document type
 export type UserDocument = HydratedDocument<User>;
 
+// Allowed user roles
+export type UserRole = 'superadmin' | 'admin' | 'staff' | 'tenant';
+
+// User permissions
+export const USER_PERMISSIONS = [
+    'dashboard',
+    'properties',
+    'tenants',
+    'tenant-requests',
+    'leases',
+    'maintenance',
+    'documents',
+    'rent-payments',
+    'expenses',
+    'billing&Invoice',
+    'reports',
+    'communication',
+    'staff-vendors',
+    'settings',
+] as const;
+
 @Schema({
-    timestamps: true, // createdAt आणि updatedAt automatically add होतील
-    versionKey: false, // __v field disable
+    timestamps: true,
+    versionKey: false,
 })
 export class User {
-    // User चे पूर्ण नाव
+
+    // Full name
     @Prop({
         required: true,
         trim: true,
     })
     name: string;
 
-    // Email unique असणे आवश्यक आहे
+    // Email
     @Prop({
         required: true,
         unique: true,
@@ -26,22 +48,30 @@ export class User {
     })
     email: string;
 
-    // Password database मध्ये hash करूनच save करायचा
+    // Hashed password
     @Prop({
         required: true,
-        select: false, // Default queries मध्ये password return होणार नाही
+        select: false,
     })
     password: string;
 
-    // User ची भूमिका
+    // User role
     @Prop({
+        type: String,
         required: true,
         enum: ['superadmin', 'admin', 'staff', 'tenant'],
         default: 'tenant',
     })
-    role: string;
+    role: UserRole;
 
-    // User कोणत्या Organization मध्ये आहे
+    // User permissions
+    @Prop({
+        type: [String],
+        default: [...USER_PERMISSIONS],
+    })
+    permissions: string[];
+
+    // Organization reference
     @Prop({
         type: Types.ObjectId,
         ref: 'Organization',
@@ -49,7 +79,7 @@ export class User {
     })
     organizationId: Types.ObjectId | null;
 
-    // Account active आहे की नाही
+    // Account status
     @Prop({
         type: Boolean,
         default: true,
@@ -57,5 +87,5 @@ export class User {
     isActive: boolean;
 }
 
-// MongoDB Schema तयार करणे
+// Create MongoDB schema
 export const UserSchema = SchemaFactory.createForClass(User);

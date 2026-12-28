@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { ShieldCheck } from "lucide-react";
 
 export default function SuperAdminLayout({ children }: { children: ReactNode }) {
     const router = useRouter();
@@ -29,14 +30,20 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
     // Don't mount children until the check passes, so their API calls never fire early.
     if (!allowed) {
         return (
-            <div role="status" className="grid min-h-screen place-items-center bg-slate-100">
-                <div className="flex items-center gap-3 text-sm text-slate-600">
-                    <span aria-hidden className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600 motion-reduce:animate-none" />
-                    Checking access…
+            <div role="status" className="grid min-h-screen place-items-center bg-[#FAFAFB] px-4">
+                <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white px-5 py-3.5 text-sm font-medium text-slate-600 shadow-xs">
+                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
+                        <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span
+                        aria-hidden="true"
+                        className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600 motion-reduce:animate-none"
+                    />
+                    <span>Verifying access…</span>
                 </div>
             </div>
         );
     }
 
-    return <div className="min-h-screen bg-slate-100">{children}</div>;
+    return <div className="min-h-screen bg-[#FAFAFB] text-slate-900 antialiased">{children}</div>;
 }

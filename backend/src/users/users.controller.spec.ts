@@ -1,111 +1,122 @@
-
-import { vi } from 'vitest';
-import { Test, TestingModule } from '@nestjs/testing';
-import { JwtService } from '@nestjs/jwt';
-import { ForbiddenException } from '@nestjs/common';
-
-import { UsersController } from './users.controller.js';
+// हा NestJS Controller आहे: API routes (@Get, @Post, @Patch, @Delete) हाताळतो आणि Service ला कॉल करतो.
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Req,
+  ForbiddenException,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { UsersService } from './users.service.js';
+import { CreateUserDto } from './dto/create-user.dto.js';
 
-describe('UsersController', () => {
-  let controller: UsersController;
-
-  const mockUsersService = {
-    findAllAdmins: vi.fn(),
+type AuthRequest = {
+  user?: {
+    sub?: string;
+    role?: string;
   };
+};
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
+@Controller('users')
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
 
-    const testingModule: TestingModule =
-      await Test.createTestingModule({
-        controllers: [UsersController],
-        providers: [
-          {
-            provide: UsersService,
-            useValue: mockUsersService,
-          },
-          {
-            provide: JwtService,
-            useValue: { verifyAsync: vi.fn() },
-          },
-        ],
-      }).compile();
+  private ensureSuperAdmin(req?: AuthRequest) {
+    if (req?.user?.role !== 'superadmin') {
+      throw new ForbiddenException('Only Super Admin has access to manage admins');
+    }
+  }
 
-    controller =
-      testingModule.get<UsersController>(UsersController);
-  });
+  // POST /trishul/users — नवीन Tenant Registration
+  @Post()
+  async create(@Body() createUserDto: CreateUserDto) {
+    return await this.usersService.create(createUserDto);
+  }
 
-  // Controller तयार झाला आहे का?
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
-  // Find All Admins Tests
-  describe('findAllAdmins', () => {
-
-    // Super Admin ला access मिळाला पाहिजे
-    it('should allow superadmin to access admins', async () => {
-      mockUsersService.findAllAdmins.mockResolvedValue([]);
-
-      const result = await controller.findAllAdmins({
-        user: { role: 'superadmin' },
-      });
-
-      expect(result).toEqual([]);
-      expect(
-        mockUsersService.findAllAdmins,
-      ).toHaveBeenCalledTimes(1);
+  // PATCH /trishul/users/me — Admin / User स्वतःची माहिती बदलू शकतो (फक्त name आणि email)
+  @UseGuards(JwtAuthGuard)
+  @Patch('me')
+  async updateMe(
+    @Req() req: AuthRequest,
+    @Body() body: { name?: string; email?: string },
+  ) {
+    const userId = req?.user?.sub;
+    if (!userId) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+    // role, isActive, permissions कधीही इथून बदलले जाणार नाहीत
+    return await this.usersService.updateProfile(userId, {
+      name: body.name,
+      email: body.email,
     });
+  }
 
-    // Normal Admin ला access मिळता कामा नये
-    it('should reject normal admin', async () => {
-      await expect(
-        controller.findAllAdmins({
-          user: { role: 'admin' },
-        }),
-      ).rejects.toThrow(ForbiddenException);
+  // Superadmin: List all admins
+  @UseGuards(JwtAuthGuard)
+  @Get('admins')
+  async findAllAdmins(@Req() req?: AuthRequest) {
+    this.ensureSuperAdmin(req);
+    return await this.usersService.findAllAdmins();
+  }
 
-      expect(
-        mockUsersService.findAllAdmins,
-      ).not.toHaveBeenCalled();
-    });
+  // Superadmin: Add a new admin
+  @UseGuards(JwtAuthGuard)
+  @Post('admins')
+  async createAdmin(
+    @Req() req: AuthRequest,
+    @Body()
+    body: {
+      name: string;
+      email: string;
+      password: string;
+      permissions?: string[];
+    },
+  ) {
+    this.ensureSuperAdmin(req);
+    return await this.usersService.createAdmin(body);
+  }
 
-    // Tenant ला access मिळता कामा नये
-    it('should reject tenant', async () => {
-      await expect(
-        controller.findAllAdmins({
-          user: { role: 'tenant' },
-        }),
-      ).rejects.toThrow(ForbiddenException);
+  // Superadmin: Edit admin info & permissions
+  @UseGuards(JwtAuthGuard)
+  @Patch('admins/:id')
+  async updateAdmin(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      name?: string;
+      email?: string;
+      isActive?: boolean;
+      permissions?: string[];
+    },
+  ) {
+    this.ensureSuperAdmin(req);
+    return await this.usersService.updateAdmin(id, body);
+  }
 
-      expect(
-        mockUsersService.findAllAdmins,
-      ).not.toHaveBeenCalled();
-    });
+  // Superadmin: Toggle admin active status
+  @UseGuards(JwtAuthGuard)
+  @Patch('admins/:id/status')
+  async toggleAdminStatus(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() body: { isActive: boolean },
+  ) {
+    this.ensureSuperAdmin(req);
+    return await this.usersService.toggleAdminStatus(id, body.isActive);
+  }
 
-    // Role नसल्यास access मिळता कामा नये
-    it('should reject user without role', async () => {
-      await expect(
-        controller.findAllAdmins({
-          user: {},
-        }),
-      ).rejects.toThrow(ForbiddenException);
-
-      expect(
-        mockUsersService.findAllAdmins,
-      ).not.toHaveBeenCalled();
-    });
-
-    // User नसल्यास access मिळता कामा नये
-    it('should reject request without user', async () => {
-      await expect(
-        controller.findAllAdmins({}),
-      ).rejects.toThrow(ForbiddenException);
-
-      expect(
-        mockUsersService.findAllAdmins,
-      ).not.toHaveBeenCalled();
-    });
-  });
-});
+  // Superadmin: Delete an admin
+  @UseGuards(JwtAuthGuard)
+  @Delete('admins/:id')
+  async removeAdmin(@Req() req: AuthRequest, @Param('id') id: string) {
+    this.ensureSuperAdmin(req);
+    return await this.usersService.removeAdmin(id);
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 // हा React Component आहे: UI चा विशिष्ट भाग (Form, Modal, Layout, Chart इ.) दाखवतो.
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
@@ -24,6 +25,7 @@ import {
   FolderOpen,
   MessageSquare,
   Receipt,
+  Lock,
 } from "lucide-react";
 
 import {
@@ -83,8 +85,32 @@ export default function AppSidebar() {
   const router = useRouter();
 
   // User name madhun initials generate kar
-  const user = useAuthStore((state) => state.user)
-  const initials = (user?.name || "Admin")
+  const storeUser = useAuthStore((state) => state.user);
+  const [storedPerms, setStoredPerms] = useState<string[] | undefined>(undefined);
+  const [storedName, setStoredName] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      try {
+        const raw = localStorage.getItem("user");
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as { name?: string; permissions?: string[] };
+        if (parsed.name) setStoredName(parsed.name);
+        if (Array.isArray(parsed.permissions)) setStoredPerms(parsed.permissions);
+      } catch {
+        // ignore invalid localStorage data
+      }
+    });
+  }, []);
+
+  const permissions = Array.isArray(storeUser?.permissions) ? storeUser.permissions : storedPerms;
+  const isAllowed = (href: string) => {
+    if (!Array.isArray(permissions)) return true;
+    const key = href.replace(/^\//, "");
+    return permissions.includes(key);
+  };
+
+  const initials = (storeUser?.name || storedName || "Admin")
     .trim()
     .split(/\s+/)
     .map((name) => name[0])
@@ -119,10 +145,30 @@ export default function AppSidebar() {
             <SidebarMenu>
               {group.items.map((item) => {
                 const Icon = item.icon;
+                const allowed = isAllowed(item.href);
 
                 const isActive =
-                  pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
+                  allowed &&
+                  (pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`));
+
+                if (!allowed) {
+                  return (
+                    <SidebarMenuItem key={item.name}>
+                      <SidebarMenuButton
+                        disabled
+                        aria-disabled="true"
+                        tooltip={`${item.name} (Restricted)`}
+                        title="Restricted by Super Admin"
+                        className="h-11 w-full cursor-not-allowed text-base font-semibold text-white opacity-100 hover:bg-transparent hover:text-white disabled:opacity-100"
+                      >
+                        <Icon className="h-5 w-5" />
+                        <span className="flex-1 truncate">{item.name}</span>
+                        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                }
 
                 return (
                   <SidebarMenuItem key={item.name}>

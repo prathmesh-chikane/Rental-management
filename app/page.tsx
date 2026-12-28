@@ -200,10 +200,10 @@ export default function LandingPage() {
       .get<
         | Array<Property & { address?: string; monthlyRevenue?: number }>
         | {
-            data?: Array<
-              Property & { address?: string; monthlyRevenue?: number }
-            >;
-          }
+          data?: Array<
+            Property & { address?: string; monthlyRevenue?: number }
+          >;
+        }
       >("/properties")
       .then((response) => {
         const list = Array.isArray(response)
@@ -538,42 +538,49 @@ export default function LandingPage() {
         });
 
         // 9) Tenant section: photo डावीकडून, form उजवीकडून येतो
-        gsap.from(".slide-left", {
-          x: -80,
-          opacity: 0,
-          duration: 1,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".auth-grid",
-            start: "top 80%",
-            toggleActions: "play none none reverse",
-          },
-        });
+        // Keep the auth form visible on mobile even when smooth scrolling lands
+        // before ScrollTrigger has refreshed its positions.
+        if (window.matchMedia("(min-width: 768px)").matches) {
+          gsap.from(".slide-left", {
+            x: -60,
+            opacity: 0,
+            duration: 0.8,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: {
+              trigger: ".auth-grid",
+              start: "top 88%",
+              once: true,
+            },
+          });
 
-        gsap.from(".slide-right", {
-          x: 80,
-          opacity: 0,
-          duration: 1,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".auth-grid",
-            start: "top 80%",
-            toggleActions: "play none none reverse",
-          },
-        });
+          gsap.from(".slide-right", {
+            x: 60,
+            opacity: 0,
+            duration: 0.8,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: {
+              trigger: ".auth-grid",
+              start: "top 88%",
+              once: true,
+            },
+          });
 
-        gsap.from(".portal-point", {
-          y: 16,
-          opacity: 0,
-          duration: 0.5,
-          stagger: 0.1,
-          ease: "power2.out",
-          scrollTrigger: {
-            trigger: ".auth-grid",
-            start: "top 65%",
-            toggleActions: "play none none reverse",
-          },
-        });
+          gsap.from(".portal-point", {
+            y: 16,
+            opacity: 0,
+            duration: 0.5,
+            stagger: 0.1,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: {
+              trigger: ".auth-grid",
+              start: "top 82%",
+              once: true,
+            },
+          });
+        }
 
         // 10) CTA: scroll करताना photo zoom-out होतो, text एकामागून एक येतो
         gsap.fromTo(
@@ -675,6 +682,14 @@ export default function LandingPage() {
     gsap.set(".property-card", { opacity: 1, y: 0 });
     ScrollTrigger.refresh();
   }, [query, sort]);
+
+  // ExploreSection mount/unmount झाल्यावर page ची उंची बदलते, म्हणून ScrollTrigger पुन्हा मोजतो
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [exploreProperty]);
 
   // Card वरचं "Register as Tenant": तीच property form मध्ये आधीच निवडून register tab उघडतो
   const registerForProperty = (propertyName: string) => {
@@ -1318,12 +1333,12 @@ export default function LandingPage() {
                         onError={
                           hasOwnPhoto
                             ? (event) => {
-                                event.currentTarget.onerror = null;
-                                event.currentTarget.src =
-                                  PROPERTY_PHOTOS[
-                                    photoIndex % PROPERTY_PHOTOS.length
-                                  ];
-                              }
+                              event.currentTarget.onerror = null;
+                              event.currentTarget.src =
+                                PROPERTY_PHOTOS[
+                                photoIndex % PROPERTY_PHOTOS.length
+                                ];
+                            }
                             : undefined
                         }
                       />
@@ -1408,11 +1423,13 @@ export default function LandingPage() {
           याचा पूर्ण code components/ExploreSection.tsx मध्ये आहे. */}
       {/* key बदलल्यावर section नव्याने सुरू होतो, म्हणजे दुसरी property निवडल्यावर
           आधीचा निवडलेला मजला / unit राहत नाही. */}
-      <ExploreSection
-        key={exploreProperty?._id ?? exploreProperty?.name ?? "sample"}
-        property={exploreProperty}
-        onRegisterAction={registerForUnit}
-      />
+      {exploreProperty && (
+        <ExploreSection
+          key={exploreProperty._id ?? exploreProperty.name}
+          property={exploreProperty}
+          onRegisterAction={registerForUnit}
+        />
+      )}
 
       {/* ================= TENANT LOGIN / REGISTER ================= */}
       <section
@@ -1479,11 +1496,10 @@ export default function LandingPage() {
                   setTab("login");
                   setMsg("");
                 }}
-                className={`rounded-full py-2.5 text-sm font-semibold transition ${
-                  tab === "login"
+                className={`rounded-full py-2.5 text-sm font-semibold transition ${tab === "login"
                     ? "bg-[#1F4D3F] text-white shadow"
                     : "text-[#1C2321]/60 hover:text-[#1C2321]"
-                }`}
+                  }`}
               >
                 Login
               </button>
@@ -1494,11 +1510,10 @@ export default function LandingPage() {
                   setTab("register");
                   setMsg("");
                 }}
-                className={`rounded-full py-2.5 text-sm font-semibold transition ${
-                  tab === "register"
+                className={`rounded-full py-2.5 text-sm font-semibold transition ${tab === "register"
                     ? "bg-[#1F4D3F] text-white shadow"
                     : "text-[#1C2321]/60 hover:text-[#1C2321]"
-                }`}
+                  }`}
               >
                 Register
               </button>
@@ -1508,11 +1523,10 @@ export default function LandingPage() {
             {msg && (
               <div
                 role={success ? "status" : "alert"}
-                className={`mt-5 rounded-xl border p-4 text-sm ${
-                  success
+                className={`mt-5 rounded-xl border p-4 text-sm ${success
                     ? "border-green-700/20 bg-green-50 text-green-800"
                     : "border-red-700/20 bg-red-50 text-red-700"
-                }`}
+                  }`}
               >
                 {msg}
               </div>

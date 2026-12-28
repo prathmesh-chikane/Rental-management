@@ -473,6 +473,18 @@ export default function ExploreSection({
   onRegisterAction: (unitId: string, propertyName: string | null) => void;
 }) {
   const sectionRef = useRef<HTMLElement>(null);
+  const [isSectionVisible, setIsSectionVisible] = useState(false);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setIsSectionVisible(entry.isIntersecting);
+    });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
 
   const imageSrc = resolveImageUrl(property?.image) ?? null;
   const buildingName = property?.name ?? SAMPLE_BUILDING.name;
@@ -1500,7 +1512,7 @@ export default function ExploreSection({
             </aside>
           </div>
 
-          {selectedUnit.status === "available" && (
+          {selectedUnit.status === "available" && isSectionVisible && (
             <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
               <div className="mx-auto flex max-w-7xl items-center gap-4">
                 <div className="shrink-0">
