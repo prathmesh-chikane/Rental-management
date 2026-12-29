@@ -853,31 +853,16 @@ export default function LandingPage() {
         {/* NAVBAR */}
         <header className="site-header fixed inset-x-0 top-0 z-50">
           <nav className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4 sm:px-6 lg:px-10">
-            <a
-              href="#home"
-              className="flex min-w-0 items-center gap-2.5 sm:gap-3"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#1F4D3F] sm:h-10 sm:w-10">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M3 11L12 4L21 11V20H14V14H10V20H3V11Z"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
-              <span
-                className={`${display.className} whitespace-nowrap text-xl font-medium tracking-tight sm:text-2xl`}
-              >
-                RentD
+            <a href="#home" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <span className="flex h-10 w-20 shrink-0 items-center justify-center overflow-visible bg-transparent sm:h-11 sm:w-24">
+                <img
+                  src="/logo-RentD.png"
+                  alt="RentD Logo"
+                  className="h-full w-full object-contain"
+                />
               </span>
             </a>
+
 
             <div className="hidden items-center gap-9 md:flex">
               {NAV_LINKS.map((link) => (
@@ -1497,8 +1482,8 @@ export default function LandingPage() {
                   setMsg("");
                 }}
                 className={`rounded-full py-2.5 text-sm font-semibold transition ${tab === "login"
-                    ? "bg-[#1F4D3F] text-white shadow"
-                    : "text-[#1C2321]/60 hover:text-[#1C2321]"
+                  ? "bg-[#1F4D3F] text-white shadow"
+                  : "text-[#1C2321]/60 hover:text-[#1C2321]"
                   }`}
               >
                 Login
@@ -1511,8 +1496,8 @@ export default function LandingPage() {
                   setMsg("");
                 }}
                 className={`rounded-full py-2.5 text-sm font-semibold transition ${tab === "register"
-                    ? "bg-[#1F4D3F] text-white shadow"
-                    : "text-[#1C2321]/60 hover:text-[#1C2321]"
+                  ? "bg-[#1F4D3F] text-white shadow"
+                  : "text-[#1C2321]/60 hover:text-[#1C2321]"
                   }`}
               >
                 Register
@@ -1524,8 +1509,8 @@ export default function LandingPage() {
               <div
                 role={success ? "status" : "alert"}
                 className={`mt-5 rounded-xl border p-4 text-sm ${success
-                    ? "border-green-700/20 bg-green-50 text-green-800"
-                    : "border-red-700/20 bg-red-50 text-red-700"
+                  ? "border-green-700/20 bg-green-50 text-green-800"
+                  : "border-red-700/20 bg-red-50 text-red-700"
                   }`}
               >
                 {msg}
