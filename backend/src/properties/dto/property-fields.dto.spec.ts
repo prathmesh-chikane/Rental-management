@@ -7,7 +7,7 @@ import { SyncUnitsDto } from '../../Units/dto/sync-units.dto.js';
 
 const retainedPropertyFields = {
   constructionYear: 2000,
-  reraNumber: 'ABC123',
+  yearOfAge: 5,
   landmark: 'Near the park',
   carpetArea: 850,
   totalFloors: 10,

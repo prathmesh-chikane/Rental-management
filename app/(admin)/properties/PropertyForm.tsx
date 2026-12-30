@@ -70,9 +70,7 @@ import { validatePropertyStep } from "./property-schema";
 import {
   countOccupied,
   EMPTY_GENERATOR,
-  generateUnits,
   isValidUnitNumber,
-  mergeUnits,
   normalizeUnitNumber,
   sortUnits,
   storedStatus,
@@ -104,7 +102,7 @@ const STEPS = [
 
 // Which fields belong to which step (used to show / clear the right errors).
 const STEP_KEYS: Record<number, string[]> = {
-  1: ["name", "location", "type", "constructionYear", "reraNumber", "landmark"],
+  1: ["name", "location", "type", "constructionYear", "yearOfAge", "landmark"],
   2: ["unitList", "rent", "carpetArea", "totalFloors"],
   3: ["image", "tags", "managerName", "managerPhone", "description"],
 };
@@ -161,11 +159,10 @@ function Chip(props: { label: string; active: boolean; onClick: () => void }) {
       type="button"
       aria-pressed={props.active}
       onClick={props.onClick}
-      className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
-        props.active
+      className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${props.active
           ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
           : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50"
-      }`}
+        }`}
     >
       {props.active && <Check className="h-3 w-3 stroke-[3]" />}
       {props.label}
@@ -294,21 +291,6 @@ export default function PropertyForm({
       rent: String(sorted.reduce((total, unit) => total + unit.rentAmount, 0)),
     }));
     clearError("unitList");
-  }
-
-  function handleGenerate() {
-    const { units, error } = generateUnits(gen);
-    setGenMessage("");
-    setGenError(error);
-    if (error) return;
-
-    const { merged, added, skipped } = mergeUnits(unitList, units);
-    applyUnitList(merged);
-    setGenMessage(
-      skipped > 0
-        ? `${added} unit(s) added. ${skipped} skipped because the number already exists.`
-        : `${added} unit(s) added.`,
-    );
   }
 
   function handleAddSingleUnit() {
@@ -721,23 +703,21 @@ export default function PropertyForm({
                     key={s.num}
                     type="button"
                     onClick={() => goToStep(s.num)}
-                    className={`min-w-0 cursor-pointer rounded-xl border-2 p-2.5 text-left transition-all ${
-                      isCurrent
+                    className={`min-w-0 cursor-pointer rounded-xl border-2 p-2.5 text-left transition-all ${isCurrent
                         ? "border-indigo-600 bg-indigo-50/70"
                         : isDone
                           ? "border-emerald-300 bg-emerald-50/40"
                           : "border-slate-200 bg-slate-50/60 opacity-70"
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2">
                       <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-black ${
-                          isCurrent
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-black ${isCurrent
                             ? "bg-indigo-600 text-white"
                             : isDone
                               ? "bg-emerald-600 text-white"
                               : "bg-slate-200 text-slate-700"
-                        }`}
+                          }`}
                       >
                         {isDone ? (
                           <Check className="h-3.5 w-3.5 stroke-[3]" />
@@ -824,19 +804,21 @@ export default function PropertyForm({
                   </Field>
 
                   <Field
-                    id="reraNumber"
-                    label="RERA Registration No."
-                    error={errors.reraNumber}
-                    hint="Optional - e.g. P51700012345"
+                    id="yearOfAge"
+                    label="Year of Age"
+                    error={errors.yearOfAge}
+                    hint="Optional - Property age in years (e.g. 5)"
                   >
                     <input
-                      id="reraNumber"
-                      name="reraNumber"
-                      type="text"
-                      value={extra.reraNumber}
+                      id="yearOfAge"
+                      name="yearOfAge"
+                      type="number"
+                      min={0}
+                      max={200}
+                      value={extra.yearOfAge}
                       onChange={handleExtraChange}
-                      placeholder="e.g. P51700012345"
-                      className={`${inputClass("reraNumber")} uppercase`}
+                      placeholder="e.g. 5"
+                      className={inputClass("yearOfAge")}
                     />
                   </Field>
                 </div>
@@ -919,88 +901,34 @@ export default function PropertyForm({
                 >
                   <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
                     <p className="text-xs font-black uppercase tracking-wider text-indigo-700">
-                      Generate units automatically
+                      Add single unit
                     </p>
 
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      <div className="space-y-1">
-                        <label
-                          htmlFor="gen-wings"
-                          className="text-[11px] font-bold text-slate-700"
-                        >
-                          Wings / Towers
-                        </label>
-                        <input
-                          id="gen-wings"
-                          type="text"
-                          value={gen.wings}
-                          onChange={(e) =>
-                            setGen({ ...gen, wings: e.target.value })
-                          }
-                          placeholder="A, B"
-                          className={inputBaseStyle}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label
-                          htmlFor="gen-floors"
-                          className="text-[11px] font-bold text-slate-700"
-                        >
-                          Floors
-                        </label>
-                        <input
-                          id="gen-floors"
-                          type="number"
-                          min={1}
-                          value={gen.floors}
-                          onChange={(e) =>
-                            setGen({ ...gen, floors: e.target.value })
-                          }
-                          placeholder="4"
-                          className={inputBaseStyle}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label
-                          htmlFor="gen-perfloor"
-                          className="text-[11px] font-bold text-slate-700"
-                        >
-                          Flats per floor
-                        </label>
-                        <input
-                          id="gen-perfloor"
-                          type="number"
-                          min={1}
-                          value={gen.perFloor}
-                          onChange={(e) =>
-                            setGen({ ...gen, perFloor: e.target.value })
-                          }
-                          placeholder="4"
-                          className={inputBaseStyle}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label
-                          htmlFor="gen-start"
-                          className="text-[11px] font-bold text-slate-700"
-                        >
-                          First floor no.
-                        </label>
-                        <input
-                          id="gen-start"
-                          type="number"
-                          min={0}
-                          value={gen.startFloor}
-                          onChange={(e) =>
-                            setGen({ ...gen, startFloor: e.target.value })
-                          }
-                          placeholder="1"
-                          className={inputBaseStyle}
-                        />
-                      </div>
-                    </div>
-
                     <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="single-unit"
+                          className="text-[11px] font-bold text-slate-700"
+                        >
+                          Unit number
+                        </label>
+                        <input
+                          id="single-unit"
+                          type="text"
+                          value={singleUnit}
+                          maxLength={20}
+                          onChange={(e) => setSingleUnit(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddSingleUnit();
+                            }
+                          }}
+                          placeholder="e.g. A-101 or SHOP-1"
+                          className={`${inputBaseStyle} uppercase`}
+                        />
+                      </div>
+
                       <div className="space-y-1">
                         <label
                           htmlFor="gen-type"
@@ -1033,7 +961,7 @@ export default function PropertyForm({
                           htmlFor="gen-rent"
                           className="text-[11px] font-bold text-slate-700"
                         >
-                          Default rent per unit (₹)
+                          Rent(₹)
                         </label>
                         <input
                           id="gen-rent"
@@ -1052,7 +980,7 @@ export default function PropertyForm({
                           htmlFor="gen-deposit"
                           className="text-[11px] font-bold text-slate-700"
                         >
-                          Default deposit per unit (₹)
+                          Deposit(₹)
                         </label>
                         <input
                           id="gen-deposit"
@@ -1065,54 +993,15 @@ export default function PropertyForm({
                           className={inputBaseStyle}
                         />
                       </div>
-
-                      <Button
-                        type="button"
-                        onClick={handleGenerate}
-                        className="h-10 cursor-pointer gap-1.5 rounded-xl bg-indigo-600 px-5 text-sm font-bold text-white hover:bg-indigo-700"
-                      >
-                        <Plus className="h-4 w-4" /> Generate units
-                      </Button>
                     </div>
 
-                    <p className="text-[11px] text-slate-500">
-                      Example: wings A, B + 4 floors + 4 flats = A-101 ... A-404
-                      and B-101 ... B-404. Leave wings empty for a building
-                      without wings (101, 102 ...).
-                    </p>
-
-                    {/* Add one unit by hand (shops, offices, special numbers) */}
-                    <div className="flex flex-wrap items-end gap-3 border-t border-slate-200 pt-3">
-                      <div className="min-w-[140px] flex-1 space-y-1">
-                        <label
-                          htmlFor="single-unit"
-                          className="text-[11px] font-bold text-slate-700"
-                        >
-                          Add one unit
-                        </label>
-                        <input
-                          id="single-unit"
-                          type="text"
-                          value={singleUnit}
-                          maxLength={20}
-                          onChange={(e) => setSingleUnit(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              handleAddSingleUnit();
-                            }
-                          }}
-                          placeholder="e.g. SHOP-1"
-                          className={`${inputBaseStyle} uppercase`}
-                        />
-                      </div>
+                    <div className="flex justify-end">
                       <Button
                         type="button"
-                        variant="outline"
                         onClick={handleAddSingleUnit}
-                        className="h-10 cursor-pointer gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-100"
+                        className="h-10 cursor-pointer gap-1.5 rounded-xl bg-indigo-600 px-5 text-sm font-bold text-white hover:bg-indigo-700"
                       >
-                        <Plus className="h-4 w-4" /> Add
+                        <Plus className="h-4 w-4" /> Add unit
                       </Button>
                     </div>
 
@@ -1151,13 +1040,12 @@ export default function PropertyForm({
                           {unitList.map((unit) => (
                             <div
                               key={unit.unitNumber}
-                              className={`space-y-2 rounded-lg border p-2 text-xs ${
-                                unit.status === "Occupied"
+                              className={`space-y-2 rounded-lg border p-2 text-xs ${unit.status === "Occupied"
                                   ? "border-indigo-300 bg-indigo-50/60"
                                   : unit.status === "Maintenance"
                                     ? "border-amber-300 bg-amber-50/60"
                                     : "border-emerald-300 bg-emerald-50/60"
-                              }`}
+                                }`}
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <button
@@ -1419,11 +1307,10 @@ export default function PropertyForm({
                         onDragLeave={handleDragLeave}
                         onDrop={handleDrop}
                         onClick={() => fileInputRef.current?.click()}
-                        className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-4 text-center transition-all ${
-                          isDragging
+                        className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-4 text-center transition-all ${isDragging
                             ? "border-indigo-600 bg-indigo-50/50"
                             : "border-slate-300 bg-slate-50/70 hover:border-slate-400 hover:bg-slate-50"
-                        }`}
+                          }`}
                       >
                         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
                           <UploadCloud className="h-5 w-5" />
@@ -1645,11 +1532,10 @@ export default function PropertyForm({
                     value={extra.description}
                     onChange={handleExtraChange}
                     placeholder="Short note about the property, nearby facilities, rules..."
-                    className={`w-full rounded-xl border bg-white p-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 ${
-                      errors.description
+                    className={`w-full rounded-xl border bg-white p-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 ${errors.description
                         ? "border-red-400"
                         : "border-slate-300 hover:border-slate-400"
-                    }`}
+                      }`}
                   />
                   <p className="text-right text-[11px] text-slate-500">
                     {extra.description.length} / 500
@@ -1740,8 +1626,8 @@ export default function PropertyForm({
                     value={extra.constructionYear}
                   />
                   <ReviewRow
-                    label="RERA No."
-                    value={extra.reraNumber.toUpperCase()}
+                    label="Year of Age"
+                    value={extra.yearOfAge ? `${extra.yearOfAge} years` : ""}
                   />
                   <ReviewRow
                     label="Location"
@@ -2357,9 +2243,9 @@ export default function PropertyForm({
                           setEditingUnit((prev) =>
                             prev
                               ? {
-                                  ...prev,
-                                  floorPlanImage: reader.result as string,
-                                }
+                                ...prev,
+                                floorPlanImage: reader.result as string,
+                              }
                               : prev,
                           );
                         }
@@ -2432,11 +2318,10 @@ export default function PropertyForm({
                         </div>
 
                         <span
-                          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold ${
-                            roomImg
+                          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold ${roomImg
                               ? "bg-emerald-50 text-emerald-700"
                               : "bg-indigo-50 text-indigo-600"
-                          }`}
+                            }`}
                         >
                           {roomImg ? "Uploaded ✓" : "Upload"}
                         </span>
@@ -2457,12 +2342,12 @@ export default function PropertyForm({
                                 setEditingUnit((prev) =>
                                   prev
                                     ? {
-                                        ...prev,
-                                        roomImages: {
-                                          ...(prev.roomImages ?? {}),
-                                          [roomKey]: reader.result as string,
-                                        },
-                                      }
+                                      ...prev,
+                                      roomImages: {
+                                        ...(prev.roomImages ?? {}),
+                                        [roomKey]: reader.result as string,
+                                      },
+                                    }
                                     : prev,
                                 );
                               }

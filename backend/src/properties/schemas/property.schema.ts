@@ -63,8 +63,8 @@ export class Property {
   @Prop({ min: 1900, max: 2200 })
   constructionYear?: number;
 
-  @Prop({ trim: true, uppercase: true, match: /^[A-Za-z0-9/-]{6,30}$/ })
-  reraNumber?: string;
+  @Prop({ min: 0, max: 200 })
+  yearOfAge?: number;
 
   @Prop({ trim: true })
   landmark?: string;

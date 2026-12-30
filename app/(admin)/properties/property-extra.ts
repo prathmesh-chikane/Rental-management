@@ -10,7 +10,7 @@ export const QUICK_AMENITIES = [
 
 export interface ExtraState {
     constructionYear: string;
-    reraNumber: string;
+    yearOfAge: string;
     landmark: string;
     carpetArea: string;
     totalFloors: string;
@@ -21,7 +21,7 @@ export interface ExtraState {
 
 export interface ExtraPayload {
     constructionYear?: number;
-    reraNumber?: string;
+    yearOfAge?: number;
     landmark?: string;
     carpetArea?: number;
     totalFloors?: number;
@@ -32,7 +32,7 @@ export interface ExtraPayload {
 
 export const EMPTY_EXTRA: ExtraState = {
     constructionYear: "",
-    reraNumber: "",
+    yearOfAge: "",
     landmark: "",
     carpetArea: "",
     totalFloors: "",
@@ -49,7 +49,7 @@ export function extraFromProperty(property: unknown): ExtraState {
     const raw = (property ?? {}) as Record<string, unknown>;
     return {
         constructionYear: text(raw.constructionYear),
-        reraNumber: text(raw.reraNumber),
+        yearOfAge: text(raw.yearOfAge),
         landmark: text(raw.landmark),
         carpetArea: text(raw.carpetArea),
         totalFloors: text(raw.totalFloors),
@@ -73,7 +73,7 @@ export function extraToPayload(extra: ExtraState): ExtraPayload {
 
     return {
         constructionYear: optionalNumber(extra.constructionYear),
-        reraNumber: optionalText(extra.reraNumber.toUpperCase()),
+        yearOfAge: optionalNumber(extra.yearOfAge),
         landmark: optionalText(extra.landmark),
         carpetArea: optionalNumber(extra.carpetArea),
         totalFloors: optionalNumber(extra.totalFloors),

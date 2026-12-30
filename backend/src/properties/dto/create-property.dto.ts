@@ -66,9 +66,11 @@ export class CreatePropertyDto {
   @IsOptional()
   constructionYear?: number;
 
-  @Matches(/^[A-Za-z0-9/-]{6,30}$/)
+  @IsInt()
+  @Min(0)
+  @Max(200)
   @IsOptional()
-  reraNumber?: string;
+  yearOfAge?: number;
 
   @IsString()
   @IsOptional()

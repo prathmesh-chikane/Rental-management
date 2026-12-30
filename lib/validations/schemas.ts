@@ -75,12 +75,12 @@ export const propertyCreateSchema = z.object({
     .min(1900)
     .max(new Date().getFullYear() + 5)
     .optional(),
-  reraNumber: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z0-9/-]{6,30}$/, "Invalid RERA number format")
-    .optional()
-    .or(z.literal("")),
+  yearOfAge: z.coerce
+    .number()
+    .int()
+    .min(0, "Year of age cannot be negative")
+    .max(200, "Year of age must be 200 or less")
+    .optional(),
   landmark: z.string().trim().optional(),
   carpetArea: z.coerce.number().min(1).optional(),
   totalFloors: z.coerce.number().int().min(1).max(150).optional(),

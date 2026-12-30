@@ -37,7 +37,7 @@ export interface Property {
     tags: string[]; // e.g. ["Pool", "Gym"]
     status: string; // "Fully Occupied" or "3 Vacant" (worked out from units and occupied)
     constructionYear?: number;
-    reraNumber?: string;
+    yearOfAge?: number;
     landmark?: string;
     carpetArea?: number;
     totalFloors?: number;
@@ -174,7 +174,7 @@ export function cleanProperty(data: unknown): Property {
         tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
         status: statusFor(units, occupied),
         constructionYear: optionalNumber(raw.constructionYear),
-        reraNumber: typeof raw.reraNumber === "string" ? raw.reraNumber : undefined,
+        yearOfAge: optionalNumber(raw.yearOfAge),
         landmark: typeof raw.landmark === "string" ? raw.landmark : undefined,
         carpetArea: optionalNumber(raw.carpetArea),
         totalFloors: optionalNumber(raw.totalFloors),

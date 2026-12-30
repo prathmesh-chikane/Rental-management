@@ -41,10 +41,7 @@ export const step1Schema = z.object({
     location: z.string().trim().min(1, "Please enter the location"),
     type: z.string().min(1, "Select the property type"),
     constructionYear: optionalWhole(1900, thisYear + 5, `Enter a year between 1900 and ${thisYear + 5}`),
-    reraNumber: z
-        .string()
-        .trim()
-        .refine((v) => v === "" || /^[A-Za-z0-9/-]{6,30}$/.test(v), "RERA number looks wrong (letters, digits, / and - only)"),
+    yearOfAge: optionalWhole(0, 200, "Enter age between 0 and 200 years"),
     landmark: z.string(),
 });
 
@@ -71,7 +68,7 @@ export const step2Schema = z
     .object({
         unitList: z
             .array(unitDraftSchema)
-            .min(1, "Add at least one unit (use Generate units)")
+            .min(1, "Add at least one unit")
             .max(2000, "A property can have at most 2000 units")
             .superRefine((list, ctx) => {
                 const duplicates = findDuplicateNumbers(list as UnitDraft[]);

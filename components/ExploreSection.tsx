@@ -43,7 +43,7 @@ export type ExploreProperty = {
   tags?: string[];
   carpetArea?: number | string; // property-level "Avg. Carpet Area" saved by the admin form
   constructionYear?: number;
-  reraNumber?: string;
+  yearOfAge?: number;
   landmark?: string;
   managerName?: string;
   managerPhone?: string;
@@ -846,7 +846,7 @@ export default function ExploreSection({
             property.type ||
             property.landmark ||
             property.constructionYear ||
-            property.reraNumber ||
+            property.yearOfAge != null ||
             property.managerName ||
             property.managerPhone ||
             property.totalFloors ||
@@ -914,7 +914,7 @@ export default function ExploreSection({
                   {/* Property Details */}
                   {(property.landmark ||
                     property.constructionYear ||
-                    property.reraNumber ||
+                    property.yearOfAge != null ||
                     property.totalFloors) && (
                       <div>
                         <div className="mb-3">
@@ -938,8 +938,11 @@ export default function ExploreSection({
                               value: property.totalFloors,
                             },
                             {
-                              term: "RERA Number",
-                              value: property.reraNumber,
+                              term: "Year of Age",
+                              value:
+                                property.yearOfAge != null
+                                  ? `${property.yearOfAge} yrs`
+                                  : undefined,
                             },
                           ]
                             .filter((row) => Boolean(row.value))
