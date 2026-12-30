@@ -679,7 +679,10 @@ export default function LandingPage() {
       return;
     }
 
-    gsap.set(".property-card", { opacity: 1, y: 0 });
+    const cards = mainRef.current?.querySelectorAll(".property-card");
+    if (cards && cards.length > 0) {
+      gsap.set(cards, { opacity: 1, y: 0 });
+    }
     ScrollTrigger.refresh();
   }, [query, sort]);
 

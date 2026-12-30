@@ -629,54 +629,66 @@ export default function ExploreSection({
   };
 
   useEffect(() => {
-    if (!sectionRef.current) return;
+    const root = sectionRef.current;
+    if (!root) return;
+    const targets = root.querySelectorAll(".tower-floor");
+    if (targets.length === 0) return;
+
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
       const ctx = gsap.context(() => {
-        gsap.from(".tower-floor", {
+        gsap.from(targets, {
           opacity: 0,
           y: 14,
           duration: 0.5,
           ease: "power2.out",
           stagger: { each: 0.05, from: "end" },
         });
-      }, sectionRef);
+      }, root);
       return () => ctx.revert();
     });
     return () => mm.revert();
   }, []);
 
   useEffect(() => {
-    if (!sectionRef.current || unitId) return;
+    const root = sectionRef.current;
+    if (!root || unitId) return;
+    const targets = root.querySelectorAll(".unit-card");
+    if (targets.length === 0) return;
+
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
       const ctx = gsap.context(() => {
-        gsap.from(".unit-card", {
+        gsap.from(targets, {
           opacity: 0,
           y: 10,
           duration: 0.3,
           stagger: 0.04,
           ease: "power2.out",
         });
-      }, sectionRef);
+      }, root);
       return () => ctx.revert();
     });
     return () => mm.revert();
   }, [floor, unitId, onlyAvailable, bhk, sort]);
 
   useEffect(() => {
-    if (!sectionRef.current || !unitId) return;
+    const root = sectionRef.current;
+    if (!root || !unitId) return;
+    const targets = root.querySelectorAll(".unit-detail");
+    if (targets.length === 0) return;
+
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
       const ctx = gsap.context(() => {
-        gsap.from(".unit-detail", {
+        gsap.from(targets, {
           opacity: 0,
           y: 12,
           duration: 0.45,
           stagger: 0.05,
           ease: "power3.out",
         });
-      }, sectionRef);
+      }, root);
       return () => ctx.revert();
     });
     return () => mm.revert();
