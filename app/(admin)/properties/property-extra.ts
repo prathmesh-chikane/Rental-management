@@ -12,6 +12,8 @@ export interface ExtraState {
     constructionYear: string;
     yearOfAge: string;
     landmark: string;
+    mapEmbedUrl: string;
+    mapDirectionUrl: string;
     carpetArea: string;
     totalFloors: string;
     managerName: string;
@@ -23,6 +25,8 @@ export interface ExtraPayload {
     constructionYear?: number;
     yearOfAge?: number;
     landmark?: string;
+    mapEmbedUrl?: string;
+    mapDirectionUrl?: string;
     carpetArea?: number;
     totalFloors?: number;
     managerName?: string;
@@ -34,6 +38,8 @@ export const EMPTY_EXTRA: ExtraState = {
     constructionYear: "",
     yearOfAge: "",
     landmark: "",
+    mapEmbedUrl: "",
+    mapDirectionUrl: "",
     carpetArea: "",
     totalFloors: "",
     managerName: "",
@@ -51,6 +57,8 @@ export function extraFromProperty(property: unknown): ExtraState {
         constructionYear: text(raw.constructionYear),
         yearOfAge: text(raw.yearOfAge),
         landmark: text(raw.landmark),
+        mapEmbedUrl: text(raw.mapEmbedUrl),
+        mapDirectionUrl: text(raw.mapDirectionUrl),
         carpetArea: text(raw.carpetArea),
         totalFloors: text(raw.totalFloors),
         managerName: text(raw.managerName),
@@ -75,6 +83,8 @@ export function extraToPayload(extra: ExtraState): ExtraPayload {
         constructionYear: optionalNumber(extra.constructionYear),
         yearOfAge: optionalNumber(extra.yearOfAge),
         landmark: optionalText(extra.landmark),
+        mapEmbedUrl: optionalText(extra.mapEmbedUrl),
+        mapDirectionUrl: optionalText(extra.mapDirectionUrl),
         carpetArea: optionalNumber(extra.carpetArea),
         totalFloors: optionalNumber(extra.totalFloors),
         managerName: optionalText(extra.managerName),

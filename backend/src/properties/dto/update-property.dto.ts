@@ -23,6 +23,14 @@ export class UpdatePropertyDto {
 
   @IsString()
   @IsOptional()
+  mapEmbedUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  mapDirectionUrl?: string;
+
+  @IsString()
+  @IsOptional()
   type?: string;
 
   @IsNumber()

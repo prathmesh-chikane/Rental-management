@@ -1,9 +1,3 @@
-// ही Frontend (Next.js) मधील सहाय्यक/कॉन्फिगरेशन फाइल आहे.
-// =============================================================================
-// property-utils.ts
-// Shared types and small helper functions used by the Properties page.
-// Nothing in this file draws anything on screen.
-// =============================================================================
 
 import type { ExtraPayload } from "./property-extra";
 
@@ -20,25 +14,26 @@ export const PROPERTY_TYPES = [
 
 // ---------- Types (the "shape" of our data) ----------
 
-// One property, as the page uses it.
 export interface Property {
-    _id?: string; // MongoDB id (comes from the backend)
-    id?: string; // used for demo data
+    _id?: string;
+    id?: string;
     name: string;
     location: string;
     type: string;
-    units: number; // total units in the building
-    occupied: number; // units that currently have a tenant
-    rent: number; // total monthly rent in rupees
-    rating?: number; // optional star rating
-    image?: string; // optional photo link
+    units: number;
+    occupied: number;
+    rent: number;
+    rating?: number;
+    image?: string;
     floorPlanImage?: string;
     roomImages?: Record<string, string>;
-    tags: string[]; // e.g. ["Pool", "Gym"]
-    status: string; // "Fully Occupied" or "3 Vacant" (worked out from units and occupied)
+    tags: string[];
+    status: string;
     constructionYear?: number;
     yearOfAge?: number;
     landmark?: string;
+    mapEmbedUrl?: string;
+    mapDirectionUrl?: string;
     carpetArea?: number;
     totalFloors?: number;
     managerName?: string;
@@ -46,11 +41,11 @@ export interface Property {
     description?: string;
 }
 
-// What we send to the backend when saving (a Property without its id).
 export type BasePropertyPayload = Omit<Property, "_id" | "id">;
 export type PropertyPayload = BasePropertyPayload & ExtraPayload;
 
-// The form keeps everything as text, because that is what <input> gives us.
+// ---------- Form State ----------
+
 export interface FormState {
     name: string;
     location: string;
@@ -64,7 +59,6 @@ export interface FormState {
     roomImages: Record<string, string>;
 }
 
-// One error message per field, only for fields that have a problem.
 export type FormErrors = Partial<Record<keyof FormState, string>>;
 
 export const EMPTY_FORM: FormState = {
@@ -82,62 +76,100 @@ export const EMPTY_FORM: FormState = {
 
 // ---------- Small helpers ----------
 
-// A property's unique id. Falls back to the name if there is no id at all.
 export function getId(property: Property): string {
     return property._id ?? property.id ?? property.name;
 }
 
-// Demo properties get an id that starts with "local-". They exist only in the browser.
 export function isLocal(id: string): boolean {
     return id.startsWith("local-");
 }
 
-// The text saved in the `status` field: "Fully Occupied" or "3 Vacant".
 export function statusFor(units: number, occupied: number): string {
     const vacant = units - occupied;
+
     if (vacant <= 0) return "Fully Occupied";
+
     return `${vacant} Vacant`;
 }
 
-// Mixes the backend's answer into an existing object.
-// The backend may answer with the object itself, or with { data: object }.
-export function mergeResponse(base: object, response: unknown): Record<string, unknown> {
+export function mergeResponse(
+    base: object,
+    response: unknown
+): Record<string, unknown> {
     let data: unknown = {};
+
     if (response && typeof response === "object") {
         const answer = response as { data?: unknown };
         data = answer.data ?? response;
     }
-    return { ...base, ...(typeof data === "object" ? (data as object) : {}) };
+
+    return {
+        ...base,
+        ...(typeof data === "object" && data !== null ? data : {}),
+    };
 }
 
-// How full the building is, as a whole number from 0 to 100.
 export function getOccupancyPercent(property: Property): number {
     if (property.units <= 0) return 0;
-    const percent = Math.round((property.occupied / property.units) * 100);
+
+    const percent = Math.round(
+        (property.occupied / property.units) * 100
+    );
+
     return Math.min(100, percent);
 }
 
-// The status label shown on the coloured badge.
-export function getStatus(property: Property): "Fully Occupied" | "Has Vacancies" | "Vacant" {
-    if (property.units <= 0 || property.occupied === 0) return "Vacant";
-    if (property.occupied >= property.units) return "Fully Occupied";
+export function getStatus(
+    property: Property
+): "Fully Occupied" | "Has Vacancies" | "Vacant" {
+    if (property.units <= 0 || property.occupied === 0) {
+        return "Vacant";
+    }
+
+    if (property.occupied >= property.units) {
+        return "Fully Occupied";
+    }
+
     return "Has Vacancies";
 }
 
-// Shows rupees the Indian way: 1250000 -> "₹12.5 L", 25000000 -> "₹2.5 Cr".
 export function formatRent(amount: number): string {
-    if (amount >= 10000000) return `₹${Number((amount / 10000000).toFixed(2))} Cr`;
-    if (amount >= 100000) return `₹${Number((amount / 100000).toFixed(2))} L`;
+    if (amount >= 10000000) {
+        return `₹${Number((amount / 10000000).toFixed(2))} Cr`;
+    }
+
+    if (amount >= 100000) {
+        return `₹${Number((amount / 100000).toFixed(2))} L`;
+    }
+
     return `₹${amount.toLocaleString("en-IN")}`;
 }
 
-// Portfolio statistics summary for dashboard KPIs
+// ---------- Portfolio statistics ----------
+
 export function calculateTotals(items: Property[]) {
     const totalProperties = items.length;
-    const totalUnits = items.reduce((acc, p) => acc + p.units, 0);
-    const totalOccupied = items.reduce((acc, p) => acc + p.occupied, 0);
-    const totalRent = items.reduce((acc, p) => acc + p.rent, 0);
-    const occupancyRate = totalUnits > 0 ? Math.round((totalOccupied / totalUnits) * 100) : 0;
+
+    const totalUnits = items.reduce(
+        (acc, p) => acc + p.units,
+        0
+    );
+
+    const totalOccupied = items.reduce(
+        (acc, p) => acc + p.occupied,
+        0
+    );
+
+    const totalRent = items.reduce(
+        (acc, p) => acc + p.rent,
+        0
+    );
+
+    const occupancyRate =
+        totalUnits > 0
+            ? Math.round((totalOccupied / totalUnits) * 100)
+            : 0;
+
     return {
         totalProperties,
         totalUnits,
@@ -147,63 +179,137 @@ export function calculateTotals(items: Property[]) {
     };
 }
 
-// Local Storage sync key so property occupancy changes made in Tenants page reflect here
-export const PROPERTIES_STORAGE_KEY = "rental_management_actual_properties";
+// ---------- Local Storage ----------
 
-// Turns whatever the backend (or demo data) gives us into a clean Property.
-// Missing values get safe defaults, so the page never crashes on odd data.
+export const PROPERTIES_STORAGE_KEY =
+    "rental_management_actual_properties";
+
+// ---------- Clean Property Data ----------
+
 export function cleanProperty(data: unknown): Property {
     const raw = (data ?? {}) as Record<string, unknown>;
+
     const units = Number(raw.units ?? 0);
     const occupied = Number(raw.occupied ?? 0);
-    const optionalNumber = (value: unknown): number | undefined =>
+
+    const optionalNumber = (
+        value: unknown
+    ): number | undefined =>
         value == null ? undefined : Number(value);
+
     return {
         _id: raw._id ? String(raw._id) : undefined,
+
         id: raw.id ? String(raw.id) : undefined,
+
         name: String(raw.name ?? "Untitled Property"),
+
         location: String(raw.location ?? raw.address ?? ""),
+
         type: String(raw.type ?? "Other"),
+
         units,
+
         occupied,
+
         rent: Number(raw.rent ?? raw.monthlyRevenue ?? 0),
-        rating: raw.rating != null ? Number(raw.rating) : undefined,
-        image: typeof raw.image === "string" && raw.image ? raw.image : undefined,
-        floorPlanImage: typeof raw.floorPlanImage === "string" && raw.floorPlanImage ? raw.floorPlanImage : undefined,
-        roomImages: raw.roomImages && typeof raw.roomImages === "object" ? (raw.roomImages as Record<string, string>) : undefined,
-        tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+
+        rating:
+            raw.rating != null
+                ? Number(raw.rating)
+                : undefined,
+
+        image:
+            typeof raw.image === "string" && raw.image
+                ? raw.image
+                : undefined,
+
+        floorPlanImage:
+            typeof raw.floorPlanImage === "string" &&
+                raw.floorPlanImage
+                ? raw.floorPlanImage
+                : undefined,
+
+        roomImages:
+            raw.roomImages &&
+                typeof raw.roomImages === "object"
+                ? (raw.roomImages as Record<string, string>)
+                : undefined,
+
+        tags: Array.isArray(raw.tags)
+            ? raw.tags.map(String)
+            : [],
+
         status: statusFor(units, occupied),
+
         constructionYear: optionalNumber(raw.constructionYear),
+
         yearOfAge: optionalNumber(raw.yearOfAge),
-        landmark: typeof raw.landmark === "string" ? raw.landmark : undefined,
+
+        landmark:
+            typeof raw.landmark === "string"
+                ? raw.landmark
+                : undefined,
+
+        mapEmbedUrl:
+            typeof raw.mapEmbedUrl === "string"
+                ? raw.mapEmbedUrl
+                : undefined,
+
+        mapDirectionUrl:
+            typeof raw.mapDirectionUrl === "string"
+                ? raw.mapDirectionUrl
+                : undefined,
+
         carpetArea: optionalNumber(raw.carpetArea),
+
         totalFloors: optionalNumber(raw.totalFloors),
-        managerName: typeof raw.managerName === "string" ? raw.managerName : undefined,
-        managerPhone: typeof raw.managerPhone === "string" ? raw.managerPhone : undefined,
-        description: typeof raw.description === "string" ? raw.description : undefined,
+
+        managerName:
+            typeof raw.managerName === "string"
+                ? raw.managerName
+                : undefined,
+
+        managerPhone:
+            typeof raw.managerPhone === "string"
+                ? raw.managerPhone
+                : undefined,
+
+        description:
+            typeof raw.description === "string"
+                ? raw.description
+                : undefined,
     };
 }
 
-// ---------- Form helpers ----------
+// ---------- Form Helpers ----------
 
-// Property -> form text (used when you click Edit).
 export function toForm(property: Property): FormState {
     return {
         name: property.name,
+
         location: property.location,
+
         type: property.type,
+
         units: String(property.units),
+
         occupied: String(property.occupied),
+
         rent: String(property.rent),
+
         image: property.image ?? "",
+
         tags: property.tags.join(", "),
+
         floorPlanImage: property.floorPlanImage ?? "",
-        roomImages: property.roomImages ? { ...property.roomImages } : {},
+
+        roomImages: property.roomImages
+            ? { ...property.roomImages }
+            : {},
     };
 }
 
-// Checks the form. Returns an object with one message per wrong field.
-// An empty object {} means everything is fine.
 export function validateForm(form: FormState): FormErrors {
     const errors: FormErrors = {};
 
@@ -233,11 +339,16 @@ export function validateForm(form: FormState): FormErrors {
         errors.occupied = "Cannot be more than total units";
     }
 
-    if (form.rent.trim() === "" || Number.isNaN(rent) || rent < 0) {
+    if (
+        form.rent.trim() === "" ||
+        Number.isNaN(rent) ||
+        rent < 0
+    ) {
         errors.rent = "Enter a valid rent amount";
     }
 
     const image = form.image.trim();
+
     if (
         image !== "" &&
         !image.startsWith("http://") &&
@@ -250,27 +361,107 @@ export function validateForm(form: FormState): FormErrors {
     return errors;
 }
 
-// Form text -> a clean object we can send to the backend.
-export function toPayload(form: FormState): BasePropertyPayload {
+export function toPayload(
+    form: FormState
+): BasePropertyPayload {
     const units = Number(form.units);
     const occupied = Number(form.occupied);
+
     return {
         name: form.name.trim(),
+
         location: form.location.trim(),
+
         type: form.type,
+
         units,
+
         occupied,
+
         rent: Number(form.rent),
+
         image: form.image.trim() || undefined,
+
         floorPlanImage: form.floorPlanImage || undefined,
-        roomImages: Object.values(form.roomImages).some((value) => value)
+
+        roomImages: Object.values(form.roomImages).some(
+            (value) => value
+        )
             ? form.roomImages
             : undefined,
+
         status: statusFor(units, occupied),
-        // "pool, gym" -> ["pool", "gym"]
+
         tags: form.tags
             .split(",")
             .map((tag) => tag.trim())
             .filter((tag) => tag !== ""),
     };
+}
+
+// =====================================================
+// GOOGLE MAPS HELPERS
+// =====================================================
+
+// Extract Google Maps / OpenStreetMap URL from iframe or URL
+
+export function extractMapEmbedUrl(input: string): string {
+    const value = input.trim();
+
+    if (!value) return "";
+
+    // Extract src from iframe HTML
+    const srcMatch = value.match(/src=["']([^"']+)["']/i);
+
+    const url = srcMatch
+        ? srcMatch[1].trim()
+        : value;
+
+    // Allow only Google Maps and OpenStreetMap URLs
+    const isAllowed =
+        /^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed/i.test(url) ||
+        /^https:\/\/maps\.google\.[a-z.]+\/maps/i.test(url) ||
+        /^https:\/\/www\.openstreetmap\.org\/export\/embed\.html/i.test(url);
+
+    return isAllowed ? url : "";
+}
+
+// Generate fallback Google Maps embed URL using location
+
+export function buildFallbackEmbedUrl(
+    location: string,
+    landmark?: string
+): string {
+    const q = [location, landmark]
+        .filter(Boolean)
+        .join(", ")
+        .trim();
+
+    if (!q) return "";
+
+    return `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed`;
+}
+
+// Generate Google Maps Directions URL
+
+export function buildDirectionsUrl(
+    location: string,
+    landmark?: string,
+    customUrl?: string,
+): string {
+    if (
+        customUrl &&
+        /^https?:\/\//i.test(customUrl.trim())
+    ) {
+        return customUrl.trim();
+    }
+
+    const q = [location, landmark]
+        .filter(Boolean)
+        .join(", ")
+        .trim();
+
+    if (!q) return "";
+
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`;
 }

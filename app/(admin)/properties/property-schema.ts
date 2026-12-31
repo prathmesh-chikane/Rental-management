@@ -43,6 +43,8 @@ export const step1Schema = z.object({
     constructionYear: optionalWhole(1900, thisYear + 5, `Enter a year between 1900 and ${thisYear + 5}`),
     yearOfAge: optionalWhole(0, 200, "Enter age between 0 and 200 years"),
     landmark: z.string(),
+    mapEmbedUrl: z.string(),
+    mapDirectionUrl: z.string(),
 });
 
 // ---------- STEP 2: Unit inventory and rent ----------

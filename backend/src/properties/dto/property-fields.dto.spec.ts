@@ -9,6 +9,8 @@ const retainedPropertyFields = {
   constructionYear: 2000,
   yearOfAge: 5,
   landmark: 'Near the park',
+  mapEmbedUrl: 'https://www.google.com/maps/embed?pb=!1m18!1m12',
+  mapDirectionUrl: 'https://www.google.com/maps/dir/?api=1&destination=Pune',
   carpetArea: 850,
   totalFloors: 10,
   managerName: 'Asha Patil',

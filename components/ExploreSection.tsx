@@ -16,8 +16,10 @@ import {
   ChevronRight,
   Compass,
   Dumbbell,
+  ExternalLink,
   MapPin,
   Maximize2,
+  Navigation,
   ShieldCheck,
   Trees,
   Waves,
@@ -27,6 +29,11 @@ import { api } from "@/lib/api-client";
 import { Inter } from "next/font/google";
 import gsap from "gsap";
 import { resolveImageUrl } from "@/lib/image-url";
+import {
+  buildDirectionsUrl,
+  buildFallbackEmbedUrl,
+  extractMapEmbedUrl,
+} from "@/app/(admin)/properties/map-utils";
 
 const inter = Inter({ subsets: ["latin"], display: "swap" });
 
@@ -45,6 +52,8 @@ export type ExploreProperty = {
   constructionYear?: number;
   yearOfAge?: number;
   landmark?: string;
+  mapEmbedUrl?: string;
+  mapDirectionUrl?: string;
   managerName?: string;
   managerPhone?: string;
   description?: string;
@@ -850,6 +859,9 @@ export default function ExploreSection({
             property.managerName ||
             property.managerPhone ||
             property.totalFloors ||
+            property.mapEmbedUrl ||
+            property.mapDirectionUrl ||
+            property.location ||
             (property.tags && property.tags.length > 0)) && (
               <div
                 className={`${CARD} mt-4 overflow-hidden border border-slate-200 bg-white`}
@@ -994,6 +1006,57 @@ export default function ExploreSection({
                       </div>
                     </div>
                   )}
+
+                  {/* Location & Map (Free Embed + Get Directions) */}
+                  {(property.mapEmbedUrl || property.location) && (() => {
+                    const safeEmbedUrl =
+                      extractMapEmbedUrl(property.mapEmbedUrl ?? "") ||
+                      buildFallbackEmbedUrl(
+                        property.location ?? "",
+                        property.landmark,
+                      );
+                    const directionsUrl = buildDirectionsUrl(
+                      property.location ?? "",
+                      property.landmark,
+                      property.mapDirectionUrl,
+                    );
+                    if (!safeEmbedUrl && !directionsUrl) return null;
+                    return (
+                      <div>
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            <MapPin className="h-3.5 w-3.5 text-indigo-600" />
+                            Location & Map
+                          </h4>
+
+                          {directionsUrl && (
+                            <a
+                              href={directionsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                            >
+                              <Navigation className="h-3.5 w-3.5" />
+                              Get Directions
+                              <ExternalLink className="h-3 w-3 opacity-80" />
+                            </a>
+                          )}
+                        </div>
+
+                        {safeEmbedUrl && (
+                          <div className="h-64 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                            <iframe
+                              title={`${property.name} location map`}
+                              src={safeEmbedUrl}
+                              className="h-full w-full border-0"
+                              loading="lazy"
+                              referrerPolicy="no-referrer-when-downgrade"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             )}

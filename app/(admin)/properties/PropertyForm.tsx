@@ -102,7 +102,16 @@ const STEPS = [
 
 // Which fields belong to which step (used to show / clear the right errors).
 const STEP_KEYS: Record<number, string[]> = {
-  1: ["name", "location", "type", "constructionYear", "yearOfAge", "landmark"],
+  1: [
+    "name",
+    "location",
+    "type",
+    "constructionYear",
+    "yearOfAge",
+    "landmark",
+    "mapEmbedUrl",
+    "mapDirectionUrl",
+  ],
   2: ["unitList", "rent", "carpetArea", "totalFloors"],
   3: ["image", "tags", "managerName", "managerPhone", "description"],
 };
@@ -867,9 +876,10 @@ export default function PropertyForm({
                   {/* Interactive Map Picker */}
                   <div className="mt-3.5">
                     <LocationMapPicker
-                      key={form.location || "empty"}
                       locationValue={form.location}
                       landmarkValue={extra.landmark}
+                      mapEmbedUrl={extra.mapEmbedUrl}
+                      mapDirectionUrl={extra.mapDirectionUrl}
                       onLocationSelect={(loc, landmark) => {
                         setForm((prev) => ({ ...prev, location: loc }));
                         clearError("location");
@@ -879,6 +889,13 @@ export default function PropertyForm({
                             landmark: landmark || prev.landmark,
                           }));
                         }
+                      }}
+                      onMapChange={(embedUrl, directionUrl) => {
+                        setExtra((prev) => ({
+                          ...prev,
+                          mapEmbedUrl: embedUrl,
+                          mapDirectionUrl: directionUrl,
+                        }));
                       }}
                     />
                   </div>

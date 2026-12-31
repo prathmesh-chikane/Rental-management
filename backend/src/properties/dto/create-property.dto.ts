@@ -21,6 +21,14 @@ export class CreatePropertyDto {
 
   @IsString()
   @IsOptional()
+  mapEmbedUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  mapDirectionUrl?: string;
+
+  @IsString()
+  @IsOptional()
   type?: string;
 
   @IsNumber()

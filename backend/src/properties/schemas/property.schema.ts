@@ -69,6 +69,12 @@ export class Property {
   @Prop({ trim: true })
   landmark?: string;
 
+  @Prop({ trim: true })
+  mapEmbedUrl?: string;
+
+  @Prop({ trim: true })
+  mapDirectionUrl?: string;
+
   @Prop({ min: 1 })
   carpetArea?: number;
 
